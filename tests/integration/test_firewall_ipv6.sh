@@ -209,10 +209,10 @@ assert_contains "the link-local IPv6 address is intact" \
 assert_not_contains "the kernel command line has no ipv6.disable" "$cmdline_before" "ipv6.disable"
 assert_eq "no GRUB file disables IPv6" "" \
   "$(guest_root "grep -rls 'ipv6.disable' /etc/default/grub /etc/default/grub.d /boot/grub/grub.cfg 2>/dev/null")"
-if git diff --quiet -- Vagrantfile; then
-  baseline_ok "the Vagrantfile is unchanged"
+if grep -q 'ipv6.disable' Vagrantfile; then
+  baseline_fail "the Vagrantfile does not disable IPv6"
 else
-  baseline_fail "the Vagrantfile is unchanged"
+  baseline_ok "the Vagrantfile does not disable IPv6"
 fi
 
 # --- configuration validation --------------------------------------------

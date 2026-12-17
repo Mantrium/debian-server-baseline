@@ -57,8 +57,13 @@ Vagrant.configure('2') do |config|
     # The repository is not shared into the guest; Ansible runs from the host.
     vm.vm.synced_folder '.', '/vagrant', disabled: true
 
-    # Vagrant's own SSH access (user "vagrant", insecure key) is deliberately
-    # independent of the server's administrative SSH configuration.
+    # Vagrant is used for VM lifecycle only. Its internal net-ssh communicator
+    # does not support the post-quantum ML-KEM key exchange or the hybrid
+    # ML-DSA host key, so the communicator is disabled and provisioning uses
+    # the host's native OpenSSH client (see scripts/vagrant-up.sh).
+    vm.vm.communicator = 'none'
+
+    # The initial Vagrant credentials are used only for the first bootstrap.
     vm.ssh.port = ssh_port
 
     vm.vm.provider :libvirt do |libvirt|
@@ -68,18 +73,6 @@ Vagrant.configure('2') do |config|
       libvirt.memory               = vm_memory
       libvirt.machine_virtual_size = vm_disk
       libvirt.cpu_mode             = 'host-passthrough'
-    end
-
-    vm.vm.provision 'ansible' do |ansible|
-      ansible.playbook           = 'playbooks/bootstrap.yml'
-      ansible.become             = true
-      ansible.compatibility_mode = '2.0'
-    end
-
-    vm.vm.provision 'ansible' do |ansible|
-      ansible.playbook           = 'playbooks/baseline.yml'
-      ansible.become             = true
-      ansible.compatibility_mode = '2.0'
     end
   end
 end
