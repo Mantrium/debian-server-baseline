@@ -30,7 +30,7 @@ assert_eq "the superseded security sources file is absent" "" \
 pin="$(guest 'cat /etc/apt/preferences.d/openssh-backports')"
 assert_contains "backports pin the OpenSSH packages" "$pin" \
   "Package: openssh-client openssh-common openssh-server openssh-sftp-server"
-assert_contains "backports pin the suite" "$pin" "Pin: release a=trixie-backports"
+assert_contains "backports pin the suite" "$pin" "Pin: release n=trixie-backports"
 assert_contains "backports pin the OpenSSH packages at 500" "$pin" "Pin-Priority: 500"
 assert_contains "backports pin other packages at 100" "$pin" "Pin-Priority: 100"
 
@@ -42,6 +42,9 @@ assert_contains "the trixie suite is available" "$policy" "trixie/main"
 assert_contains "the trixie-updates suite is available" "$policy" "trixie-updates/main"
 assert_contains "the trixie-security suite is available" "$policy" "trixie-security/main"
 assert_contains "the trixie-backports suite is available" "$policy" "trixie-backports/main"
+
+backports_priority="$(guest "apt-cache policy openssh-server | awk '\$1 == \"***\" && \$2 ~ /~bpo13/ {print \$3; exit}'")"
+assert_eq "the OpenSSH backports pin has priority 500" "500" "$backports_priority"
 
 periodic="$(guest 'cat /etc/apt/apt.conf.d/20auto-upgrades')"
 assert_contains "the package index is refreshed periodically" \
