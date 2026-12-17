@@ -45,11 +45,11 @@ vagrant-ssh: ## Open an SSH session to the VM as the administrative user
 	set -a; . $(VAGRANT_ENV); set +a; ssh -i "$$BASELINE_VAGRANT_KEY" -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=.vagrant/known_hosts -p "$$BASELINE_VAGRANT_PORT" "$$BASELINE_VAGRANT_USER@$$BASELINE_VAGRANT_HOST"
 
 vagrant-reload: ## Reboot the VM and wait for SSH
-	vagrant reload
+	VAGRANT_EXPERIMENTAL=none_communicator vagrant reload
 	scripts/vagrant-wait.sh
 
 vagrant-status: ## Show VM status
-	vagrant status
+	VAGRANT_EXPERIMENTAL=none_communicator vagrant status
 
 vagrant-destroy: ## Destroy the VM
 	scripts/vagrant-destroy.sh

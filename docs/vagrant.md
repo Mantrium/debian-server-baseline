@@ -97,7 +97,9 @@ make vagrant-test       # run tests/integration/test_*.sh
 Vagrant is used for VM lifecycle only. Its internal net-ssh communicator does
 not support the post-quantum ML-KEM key exchange or the hybrid ML-DSA host key,
 so the Vagrantfile sets `config.vm.communicator = "none"` and defines no
-provisioners. `vagrant ssh` is not used; use `make vagrant-ssh`.
+provisioners. The none communicator is an experimental Vagrant feature; the
+scripts and Makefile set `VAGRANT_EXPERIMENTAL=none_communicator`. `vagrant ssh`
+is not used; use `make vagrant-ssh`.
 
 ## Provisioning order
 

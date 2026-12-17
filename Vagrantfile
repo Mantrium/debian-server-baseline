@@ -60,7 +60,9 @@ Vagrant.configure('2') do |config|
     # Vagrant is used for VM lifecycle only. Its internal net-ssh communicator
     # does not support the post-quantum ML-KEM key exchange or the hybrid
     # ML-DSA host key, so the communicator is disabled and provisioning uses
-    # the host's native OpenSSH client (see scripts/vagrant-up.sh).
+    # the host's native OpenSSH client (see scripts/vagrant-up.sh). The none
+    # communicator is an experimental Vagrant feature; the scripts and Makefile
+    # set VAGRANT_EXPERIMENTAL=none_communicator.
     vm.vm.communicator = 'none'
 
     # The initial Vagrant credentials are used only for the first bootstrap.
