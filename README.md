@@ -16,7 +16,7 @@ timezone, and SSH key path, are defined in a Git-ignored
 |APT|Debian 13 `deb822` sources, periodic update policy, review packages.|
 |Packages|A curated base, security, maintenance, network and monitoring set.|
 |Access|Administrative account in `sudo` with the operator's public key installed.|
-|SSH|Key-only authentication, no root login, hardened effective configuration.|
+|SSH|Post-quantum hybrid SSH: ML-KEM-768 + X25519 key exchange, ML-DSA-44 + Ed25519 host and administrator authentication, no classical fallback.|
 |Firewall|nftables default-deny inbound, preserving unrelated tables.|
 |Firewall extensions|Input and forward drop-in directories for layers on top.|
 |IPv6 firewall|Blocked by default; set `baseline_firewall_block_ipv6: false` to permit it.|
@@ -29,9 +29,11 @@ timezone, and SSH key path, are defined in a Git-ignored
 On the controller:
 
 - `ansible-core` >= 2.16, `ansible-lint`, `yamllint` (see `requirements-dev.txt`)
-- the `ansible.posix` collection (see `requirements.yml`)
+- OpenSSH 10.6 or newer on the controller, for hybrid ML-DSA key generation and
+  for the post-quantum SSH tests
 - `vagrant` with `vagrant-libvirt`, QEMU/KVM and libvirt for the test VM
-- an SSH key pair; the public key is installed on the target
+- a hybrid ML-DSA-44 + Ed25519 SSH key pair; the public key is installed on the
+  target (see [`docs/post-quantum.md`](docs/post-quantum.md))
 
 On the target: Debian 13 (Trixie).
 
@@ -42,7 +44,8 @@ On the target: Debian 13 (Trixie).
 make tools
 make collections
 
-# 2. Create your configuration (skipped if it already exists)
+# 2. Generate the hybrid administrator key and create your configuration
+ssh-keygen -t mldsa44-ed25519 -f ~/.ssh/id_mldsa44_ed25519
 cp -n config/user.example.yml config/user.yml
 $EDITOR config/user.yml
 
@@ -63,6 +66,7 @@ full walkthrough is [`docs/production.md`](docs/production.md); in short:
 # On the controller, once
 make tools
 make collections
+ssh-keygen -t mldsa44-ed25519 -f ~/.ssh/id_mldsa44_ed25519
 cp -n config/user.example.yml config/user.yml
 $EDITOR config/user.yml
 
@@ -110,6 +114,7 @@ ongoing operation.
 |[`docs/vagrant.md`](docs/vagrant.md)|The test environment, box provenance and environment variables.|
 |[`docs/configuration.md`](docs/configuration.md)|The user configuration file and preflight validation.|
 |[`docs/security.md`](docs/security.md)|SSH, firewall and audit posture.|
+|[`docs/post-quantum.md`](docs/post-quantum.md)|Post-quantum SSH algorithms, key generation, verification and limitations.|
 |[`docs/firewall-extensions.md`](docs/firewall-extensions.md)|Firewall extension points and the IPv6 blocking policy.|
 |[`docs/maintenance.md`](docs/maintenance.md)|Update workflow, kernel updates and reboots.|
 |[`docs/recovery.md`](docs/recovery.md)|Recovering access to a locked-out host.|

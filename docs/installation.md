@@ -9,16 +9,16 @@ Ansible runs on your workstation, not on the server. You need:
 | Requirement | Why |
 |---|---|
 | `ansible-core` >= 2.16 | Runs the playbooks |
-| `ansible.posix` collection | Provides `ansible.posix.authorized_key` |
 | `ansible-lint`, `yamllint` | Optional; used by `make lint` |
-| An SSH key pair | The public key is installed on the server |
+| OpenSSH 10.6 or newer | Generates the hybrid ML-DSA key and runs the post-quantum tests |
+| A hybrid ML-DSA-44 + Ed25519 SSH key pair | The public key is installed on the server |
 | `git` | To clone the repository |
 
-Install the Python toolchain and the collection:
+Install the Python toolchain:
 
 ```bash
 make tools        # install the toolchain with uv
-make collections  # ansible-galaxy collection install -r requirements.yml
+make collections  # installs any collections listed in requirements.yml (none by default)
 ```
 
 `make tools` reads `requirements-dev.txt` and runs `uv tool install` once per
@@ -38,6 +38,8 @@ virtualenv there.
 
 - Debian 13 (Trixie), amd64 or arm64.
 - A reachable SSH service.
+- `trixie-backports` reachable from the server; the baseline enables it and
+  pins only the OpenSSH packages to it.
 - An account that can become root. The baseline creates the administrative
   account itself, so the account you first connect with only needs `sudo`.
 - Python 3. `playbooks/bootstrap.yml` installs `python3` and `python3-apt` if
@@ -68,11 +70,18 @@ $EDITOR config/user.yml
 | `server_hostname` | The hostname applied to the server |
 | `admin_username` | The administrative account to create |
 | `server_timezone` | The system timezone |
-| `ssh_public_key_path` | Path on the controller to the public key to install |
+| `ssh_public_key_path` | Path on the controller to the hybrid `ssh-mldsa44-ed25519` public key to install |
+
+Generate the hybrid administrator key on the controller before the first run:
+
+```bash
+ssh-keygen -t mldsa44-ed25519 -f ~/.ssh/id_mldsa44_ed25519
+```
 
 `config/user.yml` is Git-ignored and must never be committed. See
 [`docs/configuration.md`](configuration.md) for the validation the baseline
-performs on it.
+performs on it and [`docs/post-quantum.md`](post-quantum.md) for the SSH
+algorithms.
 
 ## Prepare the production inventory
 
@@ -110,9 +119,12 @@ published in the meantime, which is the intended behaviour.
 
 ## What the first run does to your access
 
-The baseline creates `admin_username`, installs your public key for it, and
-disables password authentication and root login over SSH. Your existing keys are
-preserved, and the account you connected with is not modified.
+The baseline creates `admin_username`, installs your hybrid public key for it,
+and disables password authentication, root login and every classical-only SSH
+algorithm. Your existing keys are preserved, and the account you connected with
+is not modified. The first run also installs OpenSSH 10.6 or newer from
+`trixie-backports` and replaces the classical host keys with the hybrid
+`ssh-mldsa44-ed25519` host key.
 
 Before the SSH daemon is hardened, `users` has already created the
 administrative account and installed the key, so there is always a working way

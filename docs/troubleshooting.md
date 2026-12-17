@@ -56,6 +56,78 @@ controller, and the matching private key must exist next to it. The example
 configuration resolves the path with `lookup('env', 'HOME')`, so Ansible must be
 run from the repository root.
 
+## `... is not a hybrid ML-DSA-44 + Ed25519 public key`
+
+The administrator key must be a hybrid key. Generate one on the controller:
+
+```bash
+ssh-keygen -t mldsa44-ed25519 -f ~/.ssh/id_mldsa44_ed25519
+```
+
+Point `ssh_public_key_path` at the `.pub` file and re-run `baseline.yml`.
+
+## `no matching key exchange method found`
+
+The client does not support `mlkem768x25519-sha256`. Upgrade the controller's
+OpenSSH to 10.0 or newer. Check with:
+
+```bash
+ssh -Q kex | grep -Fx mlkem768x25519-sha256
+```
+
+## `no matching host key type found`
+
+The client does not support `ssh-mldsa44-ed25519`. Upgrade the controller's
+OpenSSH to 10.6 or newer. Check with:
+
+```bash
+ssh -Q key | grep -Fx ssh-mldsa44-ed25519
+```
+
+## `Permission denied (publickey)` after the baseline
+
+The strict policy accepts only `ssh-mldsa44-ed25519` keys. The initial Vagrant
+key and any classical RSA, ECDSA or Ed25519 key are rejected. Connect with the
+hybrid administrator key:
+
+```bash
+ssh -i ~/.ssh/id_mldsa44_ed25519 <admin_username>@<host>
+```
+
+In the Vagrant environment use `make vagrant-ssh`; `vagrant ssh` uses the
+initial Vagrant key and is not expected to work after the baseline.
+
+## `Bad key types '+ssh-mldsa44-ed25519'`
+
+`sshd` is still OpenSSH 10.0. The `trixie-backports` package did not install.
+Check:
+
+```bash
+dpkg-query -W -f='${Version}\n' openssh-server
+apt-cache policy openssh-server
+```
+
+The version must contain `~bpo13` and be 10.6 or newer. Re-run `baseline.yml`
+after confirming `apt-get update` succeeds.
+
+## `trixie-backports` is unavailable
+
+The server cannot reach the backports suite. Check the network and:
+
+```bash
+apt-get update
+apt-cache policy openssh-server
+```
+
+The pinning file is `/etc/apt/preferences.d/openssh-backports`; only the four
+OpenSSH packages may come from backports.
+
+## `vagrant ssh` fails
+
+Vagrant's internal net-ssh communicator does not support the post-quantum
+algorithms. Use `make vagrant-ssh`, which connects with the host's OpenSSH
+client and the temporary hybrid test key. See [`docs/vagrant.md`](vagrant.md).
+
 ## `Matching private key ... not found`
 
 The private key is expected next to the public key, with the `.pub` suffix

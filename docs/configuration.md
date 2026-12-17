@@ -11,7 +11,7 @@ key path that belongs to a particular operator.
 |`server_hostname`|The hostname applied to the target by `os_identity`. The Vagrantfile also reads it, only to abort early when the configuration is missing.|`myserver`|
 |`admin_username`|The administrative account created on the target and added to `sudo`.|`admin`|
 |`server_timezone`|The system timezone, as a name valid under `/usr/share/zoneinfo`.|`Etc/UTC`|
-|`ssh_public_key_path`|Path **on the controller** to the public key installed for `admin_username`.|`/home/user/.ssh/id_ed25519.pub`|
+|`ssh_public_key_path`|Path **on the controller** to the hybrid `ssh-mldsa44-ed25519` public key installed for `admin_username`.|`/home/user/.ssh/id_mldsa44_ed25519.pub`|
 |`baseline_firewall_block_ipv6`|Optional. Block IPv6 at the host firewall; see [`docs/firewall-extensions.md`](firewall-extensions.md). Must be a YAML boolean. Defaults to `true`.|`true`|
 
 The first four variables are the only authoritative source for those values. No
@@ -34,7 +34,13 @@ $EDITOR config/user.yml
 maintainers is:
 
 ```yaml
-ssh_public_key_path: "{{ lookup('env', 'HOME') }}/.ssh/id_ed25519.pub"
+ssh_public_key_path: "{{ lookup('env', 'HOME') }}/.ssh/id_mldsa44_ed25519.pub"
+```
+
+Generate the key on the controller with:
+
+```bash
+ssh-keygen -t mldsa44-ed25519 -f ~/.ssh/id_mldsa44_ed25519
 ```
 
 ## Where the file is read
@@ -49,8 +55,8 @@ ssh_public_key_path: "{{ lookup('env', 'HOME') }}/.ssh/id_ed25519.pub"
 5. asserts that `baseline_firewall_block_ipv6`, when set, is a YAML boolean, and
    that it is not `true` while `baseline_firewall_enabled` is `false`;
 6. asserts that `/usr/share/zoneinfo/<server_timezone>` exists on the target;
-7. reads the public key, asserts it is a recognised key type, and derives the
-   matching private key path by stripping a trailing `.pub`;
+7. reads the public key, asserts it is a hybrid `ssh-mldsa44-ed25519` key, and
+   derives the matching private key path by stripping a trailing `.pub`;
 8. asserts that the private key exists on the controller, because the
    integration tests authenticate with it.
 
@@ -71,7 +77,7 @@ It publishes two facts for the later roles:
 |`server_timezone` not present under `/usr/share/zoneinfo`|Fails naming the timezone.|
 |`baseline_firewall_block_ipv6` not a YAML boolean|Fails naming the variable, its type and the accepted forms.|
 |`baseline_firewall_block_ipv6` true (the default) with `baseline_firewall_enabled: false`|Fails explaining that the firewall is not configured, so the blocking would not be enforced. Disabling the firewall therefore requires `baseline_firewall_block_ipv6: false` as well.|
-|Public key missing, empty, a directory, or not a recognised key type|Fails with the key path.|
+|Public key missing, empty, a directory, or not a hybrid `ssh-mldsa44-ed25519` key|Fails with the key path and the key type found.|
 |Matching private key absent|Fails naming the private key path.|
 
 ## Firewall IPv6 blocking
@@ -113,3 +119,8 @@ than reading it raw, so a Jinja expression such as `lookup('env', 'HOME')` in
 `ssh_public_key_path` is resolved before the value is used as a connection
 parameter; connection variables are not templated recursively. Ansible must be
 run from the repository root when using it.
+
+The Vagrant targets in the Makefile override `ssh_public_key_path` with the
+temporary hybrid test key in `.vagrant/test_mldsa44_ed25519.pub`, so the local
+`config/user.yml` does not need to point at the test key. See
+[`docs/vagrant.md`](vagrant.md).

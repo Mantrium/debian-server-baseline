@@ -57,11 +57,11 @@ Each role owns one concern and one set of files.
 | `preflight` | User configuration validation | No |
 | `apt_upgrade` | Pending package upgrades | Yes |
 | `os_identity` | Hostname, `/etc/hosts`, timezone, locale | Yes |
-| `apt_sources` | `/etc/apt/sources.list.d/debian.sources` | Yes |
+| `apt_sources` | `/etc/apt/sources.list.d/debian.sources`, `/etc/apt/preferences.d/openssh-backports` | Yes |
 | `apt_maintenance` | `/etc/apt/apt.conf.d/20auto-upgrades`, upgrade review tools | Yes |
 | `base_packages` | The baseline package set | Yes |
 | `users` | The administrative user and its `authorized_keys` | Yes |
-| `ssh` | `/etc/ssh/sshd_config.d/00-server-baseline.conf` | Yes |
+| `ssh` | The OpenSSH backports packages, `/etc/ssh/ssh_host_mldsa44_ed25519_key`, `/etc/ssh/sshd_config.d/00-server-baseline.conf` | Yes |
 | `nftables` | `/etc/nftables.conf`, `/etc/nftables.d/`, the input and forward extension directories, the unit drop-in, `baseline_firewall_block_ipv6` | Yes |
 | `journald` | `/etc/systemd/journald.conf.d/`, `/var/log/journal` | Yes |
 | `logrotate` | `/etc/logrotate.d/server-baseline` | Yes |
@@ -101,7 +101,8 @@ work on a machine that has no Python yet. It installs `python3` and
 5. `apt_maintenance` — periodic APT maintenance and the upgrade review tools.
 6. `base_packages` — install the baseline package set.
 7. `users` — create the administrative user and install the public key.
-8. `ssh` — harden the SSH daemon.
+8. `ssh` — install OpenSSH 10.6 or newer from `trixie-backports`, generate the
+   hybrid host key, remove the classical host keys and harden the SSH daemon.
 9. `nftables` — firewall.
 10. `journald` — persistent logging.
 11. `logrotate` — rotate the baseline reports.
@@ -112,9 +113,11 @@ work on a machine that has no Python yet. It installs `python3` and
 missing or malformed `config/user.yml` should stop the run before the target is
 touched at all.
 
-`users` runs before `ssh` so that the administrative account and its key exist
-before the daemon is hardened. `ssh` runs before `nftables` so that a firewall
-mistake cannot lock the operator out of an unhardened daemon.
+`users` runs before `ssh` so that the administrative account and its hybrid key
+exist before the daemon is hardened. `apt_sources` runs before `ssh` so that
+the `trixie-backports` source and its OpenSSH-only pinning are in place before
+the `ssh` role installs the packages. `ssh` runs before `nftables` so that a
+firewall mistake cannot lock the operator out of an unhardened daemon.
 
 ## 7. Fixed paths
 
@@ -123,8 +126,10 @@ mistake cannot lock the operator out of an unhardened daemon.
 | `/etc/hostname`, `/etc/hosts` | `os_identity` |
 | `/etc/locale.gen`, `/etc/default/locale` | `os_identity` |
 | `/etc/apt/sources.list.d/debian.sources` | `apt_sources` |
+| `/etc/apt/preferences.d/openssh-backports` | `apt_sources` |
 | `/etc/apt/apt.conf.d/20auto-upgrades` | `apt_maintenance` |
 | `/etc/ssh/sshd_config.d/00-server-baseline.conf` | `ssh` |
+| `/etc/ssh/ssh_host_mldsa44_ed25519_key` | `ssh` |
 | `/etc/nftables.conf`, `/etc/nftables.d/10-server-baseline.nft` | `nftables` |
 | `/etc/nftables.d/input/`, `/etc/nftables.d/forward/` | `nftables` |
 | `/etc/systemd/system/nftables.service.d/10-server-baseline.conf` | `nftables` |

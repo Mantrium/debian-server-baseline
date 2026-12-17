@@ -11,6 +11,10 @@
 | SSH X11 forwarding | Disabled |
 | SSH `MaxAuthTries` | 3 |
 | SSH `LoginGraceTime` | 30 |
+| SSH key exchange | `mlkem768x25519-sha256` only (ML-KEM-768 + X25519) |
+| SSH host authentication | `ssh-mldsa44-ed25519` only (ML-DSA-44 + Ed25519) |
+| SSH administrator authentication | `ssh-mldsa44-ed25519` only (ML-DSA-44 + Ed25519) |
+| SSH host key | `/etc/ssh/ssh_host_mldsa44_ed25519_key` only |
 | Firewall input policy | `drop` |
 | Firewall forward policy | `drop` |
 | Firewall output policy | `accept` |
@@ -33,16 +37,36 @@ broken configuration can therefore never be activated.
 is done through the account named by `admin_username`, which is in the `sudo`
 group.
 
+### Post-quantum algorithms
+
+The `ssh` role installs OpenSSH 10.6 or newer from `trixie-backports` and
+writes `/etc/ssh/sshd_config.d/00-server-baseline.conf` with:
+
+```text
+KexAlgorithms mlkem768x25519-sha256
+HostKeyAlgorithms ssh-mldsa44-ed25519
+PubkeyAcceptedAlgorithms ssh-mldsa44-ed25519
+HostKey /etc/ssh/ssh_host_mldsa44_ed25519_key
+```
+
+There is no classical-only fallback. The role generates the hybrid host key
+during provisioning and removes the classical RSA, ECDSA and Ed25519 host keys.
+`apt_sources` pins only the four OpenSSH packages to `trixie-backports`; every
+other package stays on the stable suite. See
+[`docs/post-quantum.md`](post-quantum.md) for the full reference, key
+generation and limitations.
+
 ### Keys
 
 The operator's public key is read from `ssh_public_key_path` on the controller
-and installed with `ansible.posix.authorized_key` and `exclusive: false`, so
-keys already present on the server are preserved. The private key never leaves
-the controller.
+and must be a hybrid `ssh-mldsa44-ed25519` key; `preflight` rejects any other
+key type before the SSH configuration is applied. The key is appended to
+`authorized_keys` with `ansible.builtin.lineinfile`, so keys already present on
+the server are preserved. The private key never leaves the controller.
 
-To rotate a key, replace the file `ssh_public_key_path` points at and re-run
-`baseline.yml`. The old key stays in `authorized_keys`; remove it by hand if it
-should no longer be accepted.
+To rotate a key, generate a new hybrid key, point `ssh_public_key_path` at its
+public half and re-run `baseline.yml`. The old key stays in `authorized_keys`;
+remove it by hand if it should no longer be accepted.
 
 ### Changing the SSH port
 
@@ -126,12 +150,23 @@ firewall is not configured, so preflight rejects the combination.
 
 | Section | Contents |
 |---|---|
+| OpenSSH and OpenSSL versions | `ssh -V`, the OpenSSH package versions and `openssl version` |
+| SSH key exchange algorithms | Available `ssh -Q kex` and effective `sshd -T` |
+| SSH host-key algorithms | Effective `HostKeyAlgorithms` |
+| SSH administrator authentication algorithms | Effective `PubkeyAcceptedAlgorithms` |
+| Installed SSH host-key types | Host key files and public fingerprints |
+| OpenSSL ML-KEM support | `openssl list -kem-algorithms` |
+| OpenSSL ML-DSA support | ML-DSA entries from `openssl list -signature-algorithms` |
+| Classical-only cryptographic configuration | Any classical-only SSH algorithm still configured |
+| Post-quantum SSH status | PASS/FAIL for key exchange, host authentication, administrator authentication and host key type |
 | SSH configuration | The effective `sshd -T` output |
 | Firewall ruleset | The complete `nft list ruleset` output |
 | Enabled unit files | Every enabled systemd unit |
 | Listening sockets | `ss -tulpn` |
 | Security support | `debian-security-support --check` |
 | Running kernel | `uname -r` |
+
+The report never contains private key material.
 
 `baseline.yml` also writes `service-audit.txt`, which lists running and failed
 units and listening sockets, and `kernel-status.txt`, which lists the running

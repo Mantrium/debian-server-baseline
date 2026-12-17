@@ -27,6 +27,19 @@ unattended one.
 packages. `baseline_apt_upgrade_autoremove` and `baseline_apt_upgrade_autoclean`
 both default to `false`.
 
+## OpenSSH and `trixie-backports`
+
+The baseline enables `trixie-backports` and pins only the four OpenSSH packages
+to it (`openssh-client`, `openssh-common`, `openssh-server`,
+`openssh-sftp-server`). Every other backports package is pinned at priority 100,
+so a normal upgrade never pulls unrelated packages from backports. The `ssh`
+role installs the OpenSSH packages from `trixie-backports` and asserts that
+`openssh-server` is 10.6 or newer with the `~bpo13` suffix.
+
+When Debian publishes a newer OpenSSH backport, `make maintenance` lists it as
+a pending upgrade and the next `baseline.yml` run applies it. The pinning file
+is `/etc/apt/preferences.d/openssh-backports`.
+
 ## Reviewing what an upgrade would do
 
 `make maintenance` writes `/var/log/server-baseline/maintenance-report.txt`:

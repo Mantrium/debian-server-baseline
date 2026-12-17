@@ -9,15 +9,12 @@ cannot lock you out of SSH.
 
 ### Vagrant environment
 
-`vagrant ssh` uses Vagrant's own account and key, which the baseline does not
-modify:
+Use `make vagrant-ssh`, which connects as the administrative user with the
+temporary hybrid test key in `.vagrant/test_mldsa44_ed25519`. `vagrant ssh` uses
+the initial Vagrant key, which the strict post-quantum policy rejects.
 
-```bash
-vagrant ssh
-```
-
-If Vagrant's SSH is also broken, use the serial console. The libvirt domain is
-named `<project-directory>_<BASELINE_VM_NAME>`, so list it first:
+If SSH is broken, use the serial console. The libvirt domain is named
+`<project-directory>_<BASELINE_VM_NAME>`, so list it first:
 
 ```bash
 virsh -c qemu:///system list --all
@@ -70,12 +67,19 @@ rm /etc/ssh/sshd_config.d/00-server-baseline.conf
 systemctl reload ssh
 ```
 
-That restores whatever the rest of the configuration says. To re-apply the
-baseline, re-run `baseline.yml`.
+That restores whatever the rest of the configuration says. The baseline also
+removes the classical host keys; if you need them back, regenerate them with
+`ssh-keygen -A` before reloading. To re-apply the baseline, re-run
+`baseline.yml`.
 
 If a broken configuration was written, `sshd -t` fails and the handler refuses
 to reload, so the running daemon keeps the previous configuration. Fix the file
 and re-run.
+
+The strict post-quantum policy accepts only `ssh-mldsa44-ed25519` keys. If the
+administrator key is missing or is not hybrid, use the provider console to
+install a hybrid public key in `/home/<admin_username>/.ssh/authorized_keys`
+before reloading.
 
 ## Rebuilding a server
 
@@ -107,7 +111,8 @@ net-list --all` shows the defined networks; a stale one can be removed with
 
 `config/user.yml` is Git-ignored and holds no secrets: it names a hostname, a
 username, a timezone and the path to a public key. The private key never leaves
-the controller.
+the controller. The Vagrant environment's temporary hybrid test key lives in
+the Git-ignored `.vagrant/` directory and is removed by `make vagrant-destroy`.
 
 If a private key is compromised, generate a new pair, point
 `ssh_public_key_path` at the new public key, re-run `baseline.yml`, and remove
