@@ -1,11 +1,10 @@
-# debian-server-baseline
+# Debian Server Baseline — Quantum-Secure SSH
 
-A generic, **secure server baseline setup for Debian 13 (Trixie)**, **automated with Ansible** 
-and developed and tested using a local Vagrant/libvirt virtual machine.
+A generic, secure server baseline for Debian 13 (Trixie), automated with Ansible, enforcing quantum-secure hybrid SSH for key exchange, server authentication, and administrator authentication.
 
-Operator-specific values, including the hostname, user, 
-timezone, and SSH key path, are defined in a Git-ignored 
-`config/user.yml` file that each operator creates from the tracked example.
+Combines NIST-standardized ML-KEM-768 with X25519 and ML-DSA-44 with Ed25519. Classical-only SSH negotiation is disabled.
+
+Operator-specific values, including the hostname, user, timezone, and SSH key path, are defined in a Git-ignored config/user.yml file that each operator creates from the tracked example.
 
 ## What it does
 
