@@ -107,13 +107,13 @@
 - name: Assert the SSH daemon is hardened
   ansible.builtin.assert:
     that:
-      - "'permitrootlogin no' in baseline_verification_sshd.stdout"
-      - "'pubkeyauthentication yes' in baseline_verification_sshd.stdout"
-      - "'passwordauthentication no' in baseline_verification_sshd.stdout"
-      - "'kbdinteractiveauthentication no' in baseline_verification_sshd.stdout"
-      - "'permitemptypasswords no' in baseline_verification_sshd.stdout"
-      - "'x11forwarding no' in baseline_verification_sshd.stdout"
-      - "'maxauthtries 3' in baseline_verification_sshd.stdout"
+      - "'permitrootlogin no' in baseline_verification_sshd.stdout | lower"
+      - "'pubkeyauthentication yes' in baseline_verification_sshd.stdout | lower"
+      - "'passwordauthentication no' in baseline_verification_sshd.stdout | lower"
+      - "'kbdinteractiveauthentication no' in baseline_verification_sshd.stdout | lower"
+      - "'permitemptypasswords no' in baseline_verification_sshd.stdout | lower"
+      - "'x11forwarding no' in baseline_verification_sshd.stdout | lower"
+      - "'maxauthtries 3' in baseline_verification_sshd.stdout | lower"
     fail_msg: "The effective sshd configuration is not hardened."
     success_msg: "SSH: hardened"
 
@@ -279,3 +279,154 @@
     msg: >-
       All baseline checks passed for {{ server_hostname }}
       ({{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}).
+
+# Post-quantum SSH and OpenSSL checks.
+
+- name: Read the OpenSSH client version
+  ansible.builtin.command:
+    cmd: ssh -V
+  register: baseline_verification_ssh_version
+  changed_when: false
+  failed_when: false
+
+- name: Read the installed OpenSSH server version
+  ansible.builtin.command:
+    argv:
+      - dpkg-query
+      - -W
+      - -f=${Version}
+      - openssh-server
+  register: baseline_verification_openssh_server_version
+  changed_when: false
+
+- name: Assert OpenSSH is 10.6 or newer from trixie-backports
+  ansible.builtin.assert:
+    that:
+      - >-
+        baseline_verification_ssh_version.stderr
+        is search('OpenSSH_(10\\.(6|[7-9]|[1-9][0-9])|1[1-9]\\.|[2-9][0-9]\\.)')
+      - baseline_verification_openssh_server_version.stdout is search('~bpo13')
+      - >-
+        baseline_verification_openssh_server_version.stdout
+        is search('^1:(10\\.(6|[7-9]|[1-9][0-9])|1[1-9]\\.|[2-9][0-9]\\.)')
+    fail_msg: >-
+      OpenSSH {{ baseline_verification_ssh_version.stderr | trim }} /
+      openssh-server {{ baseline_verification_openssh_server_version.stdout }}
+      does not provide OpenSSH {{ baseline_verification_ssh_min_version }} or
+      newer from trixie-backports.
+    success_msg: >-
+      OpenSSH {{ baseline_verification_ssh_version.stderr | trim }}
+      (openssh-server {{ baseline_verification_openssh_server_version.stdout }})
+
+- name: Read the available SSH key exchange algorithms
+  ansible.builtin.command:
+    cmd: ssh -Q kex
+  register: baseline_verification_ssh_kex
+  changed_when: false
+
+- name: Read the available SSH key types
+  ansible.builtin.command:
+    cmd: ssh -Q key
+  register: baseline_verification_ssh_key_types
+  changed_when: false
+
+- name: Assert the hybrid algorithms are available
+  ansible.builtin.assert:
+    that:
+      - baseline_verification_ssh_kex_algorithms in baseline_verification_ssh_kex.stdout_lines
+      - baseline_verification_ssh_host_key_algorithms in baseline_verification_ssh_key_types.stdout_lines
+    fail_msg: >-
+      The installed OpenSSH does not advertise
+      {{ baseline_verification_ssh_kex_algorithms }} and
+      {{ baseline_verification_ssh_host_key_algorithms }}.
+    success_msg: >-
+      Available: {{ baseline_verification_ssh_kex_algorithms }},
+      {{ baseline_verification_ssh_host_key_algorithms }}
+
+- name: Assert the effective SSH configuration requires post-quantum algorithms
+  ansible.builtin.assert:
+    that:
+      - "'kexalgorithms ' ~ baseline_verification_ssh_kex_algorithms in baseline_verification_sshd.stdout | lower"
+      - >-
+        'hostkeyalgorithms ' ~ baseline_verification_ssh_host_key_algorithms
+        in baseline_verification_sshd.stdout | lower
+      - >-
+        'pubkeyacceptedalgorithms ' ~ baseline_verification_ssh_pubkey_accepted_algorithms
+        in baseline_verification_sshd.stdout | lower
+      - "'hostkey ' ~ baseline_verification_ssh_host_key_file in baseline_verification_sshd.stdout | lower"
+      - >-
+        baseline_verification_sshd.stdout_lines | map('lower')
+        | select('match', '^hostkey ') | list | length == 1
+    fail_msg: >-
+      The effective sshd configuration does not require
+      {{ baseline_verification_ssh_kex_algorithms }},
+      {{ baseline_verification_ssh_host_key_algorithms }} and
+      {{ baseline_verification_ssh_pubkey_accepted_algorithms }}.
+    success_msg: "SSH post-quantum algorithms: enforced"
+
+- name: Check the hybrid SSH host key
+  ansible.builtin.stat:
+    path: "{{ baseline_verification_ssh_host_key_file }}"
+  register: baseline_verification_ssh_host_key
+
+- name: Assert the hybrid SSH host key is present and private
+  ansible.builtin.assert:
+    that:
+      - baseline_verification_ssh_host_key.stat.exists
+      - baseline_verification_ssh_host_key.stat.isreg
+      - baseline_verification_ssh_host_key.stat.mode == '0600'
+      - baseline_verification_ssh_host_key.stat.pw_name == 'root'
+    fail_msg: >-
+      {{ baseline_verification_ssh_host_key_file }} is missing or does not have
+      mode 0600 and owner root.
+    success_msg: "SSH host key: {{ baseline_verification_ssh_host_key_file }}"
+
+- name: Check for classical SSH host keys
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ baseline_verification_ssh_classical_host_key_files }}"
+  loop_control:
+    label: "{{ item }}"
+  register: baseline_verification_classical_host_keys
+
+- name: Assert no classical SSH host keys remain
+  ansible.builtin.assert:
+    that:
+      - >-
+        baseline_verification_classical_host_keys.results
+        | selectattr('stat.exists', 'eq', true) | list | length == 0
+    fail_msg: "Classical SSH host keys are still present."
+    success_msg: "SSH host keys: hybrid only"
+
+- name: Assert the administrator key is a hybrid ML-DSA-44 + Ed25519 key
+  ansible.builtin.assert:
+    that:
+      - baseline_verification_ssh_keys.stdout is search('(?m)^ssh-mldsa44-ed25519 ')
+    fail_msg: >-
+      {{ admin_username }}'s authorized_keys does not contain a
+      ssh-mldsa44-ed25519 key.
+    success_msg: "Administrator key: ssh-mldsa44-ed25519"
+
+- name: Read the OpenSSL version
+  ansible.builtin.command:
+    cmd: openssl version
+  register: baseline_verification_openssl_version
+  changed_when: false
+
+- name: Read the OpenSSL ML-KEM algorithms
+  ansible.builtin.command:
+    cmd: openssl list -kem-algorithms
+  register: baseline_verification_openssl_kem
+  changed_when: false
+  failed_when: false
+
+- name: Assert OpenSSL provides native ML-KEM
+  ansible.builtin.assert:
+    that:
+      - baseline_verification_openssl_kem.stdout is search(baseline_verification_openssl_mlkem_algorithm)
+    fail_msg: >-
+      {{ baseline_verification_openssl_version.stdout }} does not advertise
+      {{ baseline_verification_openssl_mlkem_algorithm }}.
+    success_msg: >-
+      {{ baseline_verification_openssl_version.stdout }}:
+      {{ baseline_verification_openssl_mlkem_algorithm }} available

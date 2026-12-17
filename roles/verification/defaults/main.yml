@@ -28,3 +28,22 @@ baseline_verification_reports:
   - service-audit.txt
   - kernel-status.txt
   - storage.txt
+
+# Post-quantum SSH checks. The owning role's defaults are used when that role
+# is part of the play; the fallbacks keep verify.yml self-contained.
+baseline_verification_ssh_kex_algorithms: "{{ baseline_ssh_kex_algorithms | default('mlkem768x25519-sha256') }}"
+baseline_verification_ssh_host_key_algorithms: >-
+  {{ baseline_ssh_host_key_algorithms | default('ssh-mldsa44-ed25519') }}
+baseline_verification_ssh_pubkey_accepted_algorithms: >-
+  {{ baseline_ssh_pubkey_accepted_algorithms | default('ssh-mldsa44-ed25519') }}
+baseline_verification_ssh_host_key_file: >-
+  {{ baseline_ssh_host_key_file | default('/etc/ssh/ssh_host_mldsa44_ed25519_key') }}
+baseline_verification_ssh_min_version: "{{ baseline_ssh_min_version | default('10.6') }}"
+baseline_verification_ssh_classical_host_key_files:
+  - /etc/ssh/ssh_host_rsa_key
+  - /etc/ssh/ssh_host_rsa_key.pub
+  - /etc/ssh/ssh_host_ecdsa_key
+  - /etc/ssh/ssh_host_ecdsa_key.pub
+  - /etc/ssh/ssh_host_ed25519_key
+  - /etc/ssh/ssh_host_ed25519_key.pub
+baseline_verification_openssl_mlkem_algorithm: ML-KEM-768
