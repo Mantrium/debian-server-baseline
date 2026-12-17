@@ -7,6 +7,11 @@ PROVIDER          ?= libvirt
 VAGRANT_INVENTORY := inventories/vagrant/hosts.yml
 VAGRANT_ENV       := .vagrant/vagrant-env.sh
 
+# The Vagrant environment uses a temporary hybrid ML-DSA-44 + Ed25519 test key
+# stored in .vagrant/. The production path uses config/user.yml directly.
+VAGRANT_TEST_KEY  := $(CURDIR)/.vagrant/test_mldsa44_ed25519
+VAGRANT_EXTRA_VARS ?= -e ssh_public_key_path=$(VAGRANT_TEST_KEY).pub
+
 ANSIBLE_PLAYBOOK := ansible-playbook
 ANSIBLE_LINT     := ansible-lint
 YAMLLINT         := yamllint
@@ -33,14 +38,15 @@ check-host: ## Report missing host prerequisites (installs nothing)
 vagrant-up: ## Create and provision the Vagrant VM
 	scripts/vagrant-up.sh
 
-vagrant-provision: ## Re-run the Ansible provisioners
-	vagrant provision
+vagrant-provision: baseline ## Re-run the baseline against the VM
 
-vagrant-ssh: ## Open an SSH session to the VM
-	vagrant ssh
+vagrant-ssh: ## Open an SSH session to the VM as the administrative user
+	@test -f $(VAGRANT_ENV) || scripts/vagrant-inventory.sh
+	set -a; . $(VAGRANT_ENV); set +a; ssh -i "$$BASELINE_VAGRANT_KEY" -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=.vagrant/known_hosts -p "$$BASELINE_VAGRANT_PORT" "$$BASELINE_VAGRANT_USER@$$BASELINE_VAGRANT_HOST"
 
-vagrant-reload: ## Reboot the VM
+vagrant-reload: ## Reboot the VM and wait for SSH
 	vagrant reload
+	scripts/vagrant-wait.sh
 
 vagrant-status: ## Show VM status
 	vagrant status
@@ -57,7 +63,7 @@ bootstrap: ## Run playbooks/bootstrap.yml against the Vagrant VM
 
 baseline: ## Run playbooks/baseline.yml against the Vagrant VM (EXTRA_VARS=...)
 	@test -f $(VAGRANT_ENV) || scripts/vagrant-inventory.sh
-	set -a; . $(VAGRANT_ENV); set +a; $(ANSIBLE_PLAYBOOK) -i $(VAGRANT_INVENTORY) playbooks/baseline.yml $(EXTRA_VARS)
+	set -a; . $(VAGRANT_ENV); set +a; $(ANSIBLE_PLAYBOOK) -i $(VAGRANT_INVENTORY) playbooks/baseline.yml $(VAGRANT_EXTRA_VARS) $(EXTRA_VARS)
 
 syntax-check: ## ansible-playbook --syntax-check on every playbook
 	@for p in playbooks/*.yml; do echo "== $$p"; $(ANSIBLE_PLAYBOOK) --syntax-check -i $(VAGRANT_INVENTORY) "$$p" || exit 1; done
@@ -71,15 +77,15 @@ test: ## Run the integration test suite against the Vagrant VM
 
 verify: ## Run playbooks/verify.yml against the Vagrant VM (EXTRA_VARS=...)
 	@test -f $(VAGRANT_ENV) || scripts/vagrant-inventory.sh
-	set -a; . $(VAGRANT_ENV); set +a; $(ANSIBLE_PLAYBOOK) -i $(VAGRANT_INVENTORY) playbooks/verify.yml $(EXTRA_VARS)
+	set -a; . $(VAGRANT_ENV); set +a; $(ANSIBLE_PLAYBOOK) -i $(VAGRANT_INVENTORY) playbooks/verify.yml $(VAGRANT_EXTRA_VARS) $(EXTRA_VARS)
 
 maintenance: ## Generate the maintenance report
 	@test -f $(VAGRANT_ENV) || scripts/vagrant-inventory.sh
-	set -a; . $(VAGRANT_ENV); set +a; $(ANSIBLE_PLAYBOOK) -i $(VAGRANT_INVENTORY) playbooks/maintenance.yml
+	set -a; . $(VAGRANT_ENV); set +a; $(ANSIBLE_PLAYBOOK) -i $(VAGRANT_INVENTORY) playbooks/maintenance.yml $(VAGRANT_EXTRA_VARS)
 
 security-audit: ## Generate the security audit report
 	@test -f $(VAGRANT_ENV) || scripts/vagrant-inventory.sh
-	set -a; . $(VAGRANT_ENV); set +a; $(ANSIBLE_PLAYBOOK) -i $(VAGRANT_INVENTORY) playbooks/security-audit.yml
+	set -a; . $(VAGRANT_ENV); set +a; $(ANSIBLE_PLAYBOOK) -i $(VAGRANT_INVENTORY) playbooks/security-audit.yml $(VAGRANT_EXTRA_VARS)
 
 clean: ## Remove generated local state
 	rm -f $(VAGRANT_ENV)
