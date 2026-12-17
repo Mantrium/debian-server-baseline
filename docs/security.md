@@ -71,9 +71,9 @@ remove it by hand if it should no longer be accepted.
 ### Changing the SSH port
 
 `baseline_ssh_port` (role `ssh`) and `BASELINE_SSH_PORT` (Vagrant) must be
-changed together, and the new port must be reachable through the firewall —
-`nftables` opens `baseline_firewall_ssh_port`, which defaults to
-`baseline_ssh_port`.
+changed together; the Makefile does not derive one from the other. The new port
+must be reachable through the firewall — `nftables` opens
+`baseline_firewall_ssh_port`, which defaults to `baseline_ssh_port`.
 
 ## Firewall
 

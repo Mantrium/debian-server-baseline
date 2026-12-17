@@ -36,8 +36,8 @@ cp config/user.example.yml config/user.yml
 $EDITOR config/user.yml
 ```
 
-The baseline never falls back to hardcoded values, so every playbook fails until
-the file exists.
+The baseline never falls back to hardcoded values, so every playbook except
+`bootstrap.yml` fails until the file exists.
 
 ## `Required variable 'x' is missing or empty in config/user.yml`
 
@@ -52,9 +52,10 @@ such as `Europe/Berlin`.
 ## `SSH public key is missing or invalid`
 
 `ssh_public_key_path` must point at a readable, non-empty public key file on the
-controller, and the matching private key must exist next to it. The example
-configuration resolves the path with `lookup('env', 'HOME')`, so Ansible must be
-run from the repository root.
+controller, and the matching private key must exist next to it. The maintainers'
+local `config/user.yml` resolves the path with `lookup('env', 'HOME')`; the
+tracked example uses a literal path. Ansible must be run from the repository
+root for the production inventory.
 
 ## `... is not a hybrid ML-DSA-44 + Ed25519 public key`
 
@@ -136,9 +137,8 @@ exists.
 
 ## `ansible-inventory` cannot resolve the production inventory
 
-The production `group_vars/all.yml` renders `config/user.yml` with
-`lookup('template', ...)`, which is relative to the working directory. Run
-Ansible from the repository root.
+The production `group_vars/all.yml` resolves `config/user.yml` with
+`lookup('env', 'PWD')`, so run Ansible from the repository root.
 
 ## `Permission denied (publickey)` on the first production run
 
@@ -169,7 +169,7 @@ vagrant box add cloud-image/debian-13 --provider libvirt
 ```
 
 The version is pinned by `BASELINE_VM_BOX_VERSION`; set it to a version that
-exists, or unset it to take the latest.
+exists. The Vagrantfile falls back to the pinned default when it is unset.
 
 ## The VM has no IP address
 

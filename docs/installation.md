@@ -40,10 +40,12 @@ virtualenv there.
 - A reachable SSH service.
 - `trixie-backports` reachable from the server; the baseline enables it and
   pins only the OpenSSH packages to it.
-- An account that can become root. The baseline creates the administrative
-  account itself, so the account you first connect with only needs `sudo`.
-- Python 3. `playbooks/bootstrap.yml` installs `python3` and `python3-apt` if
-  they are missing, so a minimal image works.
+- An account that can become root. The production inventory connects as
+  `admin_username`, so that account must already exist and accept the hybrid
+  key. The baseline creates the account if it is missing, but the connection is
+  made before any role runs.
+- Python 3. `playbooks/bootstrap.yml` installs `python3` and `python3-apt` when
+  either is missing, so a minimal image works.
 
 ### The development host (optional)
 
@@ -120,9 +122,11 @@ published in the meantime, which is the intended behaviour.
 ## What the first run does to your access
 
 The baseline creates `admin_username`, installs your hybrid public key for it,
-and disables password authentication, root login and every classical-only SSH
-algorithm. Your existing keys are preserved, and the account you connected with
-is not modified. The first run also installs OpenSSH 10.6 or newer from
+and disables password authentication, root login and classical-only key
+exchange, host-key and public-key algorithms. Your existing keys are preserved.
+The account you connected with is not modified unless it is `admin_username`,
+which the baseline creates or updates and whose `authorized_keys` receives the
+hybrid key. The first run also installs OpenSSH 10.6 or newer from
 `trixie-backports` and replaces the classical host keys with the hybrid
 `ssh-mldsa44-ed25519` host key.
 

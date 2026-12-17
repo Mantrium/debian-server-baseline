@@ -23,16 +23,19 @@ end-to-end walkthrough.
 ## 1. Create the server
 
 1. Choose Debian 13 (Trixie) as the image.
-2. Add your existing public key at creation time, so the provider installs it
-   for its default account. The baseline later installs your hybrid key for
-   `admin_username`; the provider key is only used for the first connection.
+2. Add your hybrid public key at creation time, so the provider installs it
+   for its default account. The production inventory connects as
+   `admin_username` with the hybrid private key; that account must already
+   exist and accept the hybrid key. On a Debian cloud image,
+   `admin_username: debian` works as-is; if the provider only gives you `root`,
+   set `ansible_user: root` on the host for the first run.
 3. Note the server's address.
 4. In the provider's firewall or security group, allow TCP 22 from the address
    you manage from. The baseline's own firewall is a second layer, not a
    replacement for this one.
 
-Debian cloud images ship a `debian` account with passwordless `sudo`. That is
-the account the baseline expects by default.
+Debian cloud images ship a `debian` account with passwordless `sudo`. Set
+`admin_username: debian` to use it; the baseline has no default account.
 
 ## 2. Configure the baseline
 
@@ -109,10 +112,11 @@ reports no changes.
 ### Keep a session open
 
 The first run installs your hybrid key for `admin_username`, then disables
-password authentication, root login and every classical-only SSH algorithm. It
-also installs OpenSSH 10.6 or newer from `trixie-backports` and replaces the
-classical host keys with the hybrid `ssh-mldsa44-ed25519` host key. Before you
-close your current session, confirm the new one works:
+password authentication, root login and classical-only key exchange, host-key
+and public-key algorithms. It also installs OpenSSH 10.6 or newer from
+`trixie-backports` and replaces the classical host keys with the hybrid
+`ssh-mldsa44-ed25519` host key. Before you close your current session, confirm
+the new one works:
 
 ```bash
 ssh -i ~/.ssh/id_mldsa44_ed25519 <admin_username>@<address>
@@ -134,7 +138,7 @@ The connection must negotiate `mlkem768x25519-sha256` and
 | OpenSSH | 10.6 or newer from `trixie-backports`, pinned to the OpenSSH packages only. |
 | Firewall | nftables default-deny inbound; SSH and ICMP accepted. |
 | Logging | Persistent journald storage and log rotation. |
-| Reports | `/var/log/server-baseline/`: `service-audit.txt`, `kernel-status.txt`, `storage.txt`, `maintenance-report.txt`, `security-audit.txt`. |
+| Reports | `/var/log/server-baseline/`: `service-audit.txt`, `kernel-status.txt`, `storage.txt` (the maintenance and security-audit reports are produced on demand). |
 
 ## 6. Ongoing operation
 

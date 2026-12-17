@@ -30,7 +30,7 @@ There is exactly one authoritative source for each value.
 | Value | Owner | Notes |
 |---|---|---|
 | `server_hostname` | `config/user.yml` | Consumed by `os_identity` |
-| `admin_username` | `config/user.yml` | Consumed by `users`, `ssh` |
+| `admin_username` | `config/user.yml` | Consumed by `users`, `verification`, `preflight` |
 | `server_timezone` | `config/user.yml` | Consumed by `os_identity` |
 | `ssh_public_key_path` | `config/user.yml` | Read on the controller by `preflight` |
 | Internal role variables | `roles/<role>/defaults/main.yml` | Prefixed `baseline_` |
@@ -45,8 +45,8 @@ Rules that follow from this:
   the documented starting point.
 
 `preflight` is the single gate that loads and validates the user configuration.
-Every playbook runs it first, so a missing or malformed configuration fails
-before any role changes the target.
+Every playbook except `bootstrap.yml` runs it first, so a missing or malformed
+configuration fails before any role changes the target.
 
 ## 4. Role responsibilities
 
@@ -109,9 +109,9 @@ work on a machine that has no Python yet. It installs `python3` and
 12. `service_audit`, `kernel_status`, `storage_checks` — write reports.
 13. `verification` — assert the result.
 
-`preflight` runs before `apt_upgrade` because it only reads the controller: a
-missing or malformed `config/user.yml` should stop the run before the target is
-touched at all.
+`preflight` runs before `apt_upgrade` because it only reads the controller and
+the target's timezone database, and changes nothing: a missing or malformed
+`config/user.yml` should stop the run before the target is touched at all.
 
 `users` runs before `ssh` so that the administrative account and its hybrid key
 exist before the daemon is hardened. `apt_sources` runs before `ssh` so that
