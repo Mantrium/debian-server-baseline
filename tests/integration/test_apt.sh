@@ -16,6 +16,8 @@ assert_contains "debian.sources declares the release suites" \
   "$sources" "Suites: trixie trixie-updates"
 assert_contains "debian.sources declares the security suite" \
   "$sources" "Suites: trixie-security"
+assert_contains "debian.sources declares the backports suite" \
+  "$sources" "Suites: trixie-backports"
 assert_contains "debian.sources declares the components" \
   "$sources" "Components: main non-free-firmware"
 assert_contains "debian.sources pins the signing key" \
@@ -25,6 +27,13 @@ assert_not_contains "debian.sources does not use a mirrorlist" "$sources" "mirro
 assert_eq "the superseded security sources file is absent" "" \
   "$(guest 'ls /etc/apt/sources.list.d/debian-security.sources 2>/dev/null')"
 
+pin="$(guest 'cat /etc/apt/preferences.d/openssh-backports')"
+assert_contains "backports pin the OpenSSH packages" "$pin" \
+  "Package: openssh-client openssh-common openssh-server openssh-sftp-server"
+assert_contains "backports pin the suite" "$pin" "Pin: release a=trixie-backports"
+assert_contains "backports pin the OpenSSH packages at 500" "$pin" "Pin-Priority: 500"
+assert_contains "backports pin other packages at 100" "$pin" "Pin-Priority: 100"
+
 assert_eq "apt-get update succeeds" "0" \
   "$(guest_root 'apt-get update >/dev/null 2>&1; echo $?')"
 
@@ -32,6 +41,7 @@ policy="$(guest 'apt-cache policy')"
 assert_contains "the trixie suite is available" "$policy" "trixie/main"
 assert_contains "the trixie-updates suite is available" "$policy" "trixie-updates/main"
 assert_contains "the trixie-security suite is available" "$policy" "trixie-security/main"
+assert_contains "the trixie-backports suite is available" "$policy" "trixie-backports/main"
 
 periodic="$(guest 'cat /etc/apt/apt.conf.d/20auto-upgrades')"
 assert_contains "the package index is refreshed periodically" \
@@ -47,6 +57,14 @@ for pkg in apt-listchanges apt-listbugs debian-security-support needrestart; do
   assert_eq "$pkg is installed" "install ok installed" \
     "$(guest "dpkg-query -W -f='\${Status}' $pkg 2>/dev/null")"
 done
+
+openssh_version="$(guest "dpkg-query -W -f='\${Version}' openssh-server")"
+assert_contains "openssh-server comes from trixie-backports" "$openssh_version" "~bpo13"
+
+backports_packages="$(guest "dpkg-query -W -f='\${Package} \${Version}\n' | awk '/~bpo13/ {print \$1}' | sort | tr '\n' ' ' | sed 's/ $//'")"
+assert_eq "only the OpenSSH packages come from trixie-backports" \
+  "openssh-client openssh-common openssh-server openssh-sftp-server" \
+  "$backports_packages"
 
 # apt_upgrade runs before every other role, so a freshly provisioned server has
 # nothing left to upgrade.

@@ -1,0 +1,13 @@
+# Managed by debian-server-baseline (role: apt_sources). Do not edit manually.
+#
+# Only the OpenSSH packages may be installed from trixie-backports. Every
+# other package in the suite is pinned below the stable suite so a normal
+# upgrade never pulls unrelated packages from backports.
+
+Package: {{ baseline_apt_backports_packages | join(' ') }}
+Pin: release a={{ baseline_apt_backports_suite }}
+Pin-Priority: 500
+
+Package: *
+Pin: release a={{ baseline_apt_backports_suite }}
+Pin-Priority: 100

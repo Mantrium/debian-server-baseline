@@ -9,6 +9,25 @@ baseline_apt_debian_components:
   - main
   - non-free-firmware
 
+# Debian 13 backports. The suite is enabled only for the OpenSSH packages that
+# provide the post-quantum hybrid signature algorithm ssh-mldsa44-ed25519.
+# Everything else stays on the stable suite through the pinning file below.
+baseline_apt_backports_enabled: true
+baseline_apt_backports_uri: https://deb.debian.org/debian
+baseline_apt_backports_suite: trixie-backports
+baseline_apt_backports_components:
+  - main
+
+# The only packages allowed from trixie-backports. The pinning file gives
+# these packages priority 500 and every other backports package priority 100,
+# so a normal upgrade never pulls unrelated packages from backports.
+baseline_apt_backports_packages:
+  - openssh-client
+  - openssh-common
+  - openssh-server
+  - openssh-sftp-server
+baseline_apt_backports_pin_file: /etc/apt/preferences.d/openssh-backports
+
 # The archive signing key shipped by debian-archive-keyring.
 baseline_apt_keyring: /usr/share/keyrings/debian-archive-keyring.pgp
 
