@@ -16,14 +16,16 @@ end-to-end walkthrough.
 |---|---|
 | A Debian 13 (Trixie) server | amd64 or arm64. Any provider that offers a Debian 13 image. |
 | SSH access as an account that can become root | See [The account Ansible connects as](#the-account-ansible-connects-as). |
-| Your SSH key pair on the controller | The public key is installed on the server; the private key never leaves the controller. |
+| Your hybrid ML-DSA-44 + Ed25519 SSH key pair on the controller | The public key is installed on the server; the private key never leaves the controller. Generate it with `ssh-keygen -t mldsa44-ed25519 -f ~/.ssh/id_mldsa44_ed25519`. |
+| OpenSSH 10.6 or newer on the controller | Required to generate the hybrid key and to connect after the baseline is applied. |
 | The repository and toolchain on the controller | `make tools` and `make collections`; see [`docs/installation.md`](installation.md). |
 
 ## 1. Create the server
 
 1. Choose Debian 13 (Trixie) as the image.
-2. Add your public key (`~/.ssh/id_ed25519.pub`) at creation time, so the
-   provider installs it for its default account.
+2. Add your existing public key at creation time, so the provider installs it
+   for its default account. The baseline later installs your hybrid key for
+   `admin_username`; the provider key is only used for the first connection.
 3. Note the server's address.
 4. In the provider's firewall or security group, allow TCP 22 from the address
    you manage from. The baseline's own firewall is a second layer, not a
@@ -44,7 +46,7 @@ $EDITOR config/user.yml
 | `server_hostname` | The server's hostname, for example `web1.example.com`. It is written to `/etc/hostname` and `/etc/hosts`. It does not have to resolve in DNS, but it should match the A record if you publish one. |
 | `admin_username` | The account the baseline creates and installs your key for. It must be the account Ansible connects as; see below. |
 | `server_timezone` | For example `Etc/UTC`. |
-| `ssh_public_key_path` | The public key on the controller. The matching private key is derived by stripping `.pub`, and both must exist. |
+| `ssh_public_key_path` | The hybrid `ssh-mldsa44-ed25519` public key on the controller. The matching private key is derived by stripping `.pub`, and both must exist. |
 
 ### The account Ansible connects as
 
@@ -106,13 +108,18 @@ reports no changes.
 
 ### Keep a session open
 
-The first run installs your key for `admin_username`, then disables password
-authentication and root login. Before you close your current session, confirm
-the new one works:
+The first run installs your hybrid key for `admin_username`, then disables
+password authentication, root login and every classical-only SSH algorithm. It
+also installs OpenSSH 10.6 or newer from `trixie-backports` and replaces the
+classical host keys with the hybrid `ssh-mldsa44-ed25519` host key. Before you
+close your current session, confirm the new one works:
 
 ```bash
-ssh -i <private key> <admin_username>@<address>
+ssh -i ~/.ssh/id_mldsa44_ed25519 <admin_username>@<address>
 ```
+
+The connection must negotiate `mlkem768x25519-sha256` and
+`ssh-mldsa44-ed25519`; see [`docs/post-quantum.md`](post-quantum.md).
 
 ## 5. What the first run changed
 
@@ -123,7 +130,8 @@ ssh -i <private key> <admin_username>@<address>
 | APT | Debian 13 `deb822` sources and the periodic update policy. |
 | Packages | Base, security, maintenance, network and monitoring sets. |
 | Access | `admin_username` in `sudo`, your key in `authorized_keys`. |
-| SSH | Key-only authentication, no root login, `sshd -T` matches the baseline. |
+| SSH | Key-only authentication, no root login, post-quantum hybrid key exchange and authentication, `sshd -T` matches the baseline. |
+| OpenSSH | 10.6 or newer from `trixie-backports`, pinned to the OpenSSH packages only. |
 | Firewall | nftables default-deny inbound; SSH and ICMP accepted. |
 | Logging | Persistent journald storage and log rotation. |
 | Reports | `/var/log/server-baseline/`: `service-audit.txt`, `kernel-status.txt`, `storage.txt`, `maintenance-report.txt`, `security-audit.txt`. |
@@ -172,4 +180,5 @@ see [`docs/recovery.md`](recovery.md).
 - [ ] `bootstrap.yml` run
 - [ ] `baseline.yml` run
 - [ ] `verify.yml` passes
-- [ ] A new SSH session as `admin_username` with the private key works
+- [ ] A new SSH session as `admin_username` with the hybrid private key works
+- [ ] `ssh -vv` shows `mlkem768x25519-sha256` and `ssh-mldsa44-ed25519`

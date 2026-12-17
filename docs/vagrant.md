@@ -86,24 +86,41 @@ provider-managed NAT network and discovered after boot.
 
 ```bash
 make vagrant-up         # create, provision and refresh the inventory
-make vagrant-provision  # re-run both Ansible provisioners
-make vagrant-ssh        # interactive shell
-make vagrant-reload     # reboot
+make vagrant-provision  # re-run the baseline over native OpenSSH
+make vagrant-ssh        # interactive shell as the administrative user
+make vagrant-reload     # reboot and wait for SSH
 make vagrant-status     # show status
-make vagrant-destroy    # destroy the VM
+make vagrant-destroy    # destroy the VM and the temporary test key
 make vagrant-test       # run tests/integration/test_*.sh
 ```
 
-Equivalent raw commands: `vagrant up --provider=libvirt`, `vagrant provision`,
-`vagrant ssh`, `vagrant reload`, `vagrant status`, `vagrant destroy`.
+Vagrant is used for VM lifecycle only. Its internal net-ssh communicator does
+not support the post-quantum ML-KEM key exchange or the hybrid ML-DSA host key,
+so the Vagrantfile sets `config.vm.communicator = "none"` and defines no
+provisioners. `vagrant ssh` is not used; use `make vagrant-ssh`.
 
 ## Provisioning order
 
-`vagrant up` runs two Ansible provisioners, in this order:
+`scripts/vagrant-up.sh` drives the provisioning:
 
-1. `playbooks/bootstrap.yml` — ensures `python3` and `python3-apt` exist. It
-   uses `raw` and no fact gathering so it works on a host without Python.
-2. `playbooks/baseline.yml` — the baseline itself.
+1. `vagrant up --no-provision` starts the VM.
+2. The initial Vagrant credentials (the `vagrant` user and the RSA insecure key
+   installed by the box's cloud-init) are used only for `bootstrap.yml`, which
+   ensures `python3` and `python3-apt` exist.
+3. A temporary hybrid ML-DSA-44 + Ed25519 test key is generated in
+   `.vagrant/test_mldsa44_ed25519`.
+4. The first `baseline.yml` run installs that key for the administrative user,
+   installs OpenSSH 10.6 or newer from `trixie-backports`, and applies the
+   strict post-quantum SSH policy. The initial Vagrant key is rejected after
+   this run.
+5. The inventory is switched to the administrative user and the hybrid test
+   key. Every later `make baseline`, `make verify`, `make security-audit` and
+   integration test uses the host's OpenSSH client.
+
+`make vagrant-provision` runs `playbooks/baseline.yml` with the administrative
+hybrid key. The Makefile overrides `ssh_public_key_path` with
+`.vagrant/test_mldsa44_ed25519.pub`, so the local `config/user.yml` does not
+need to point at the test key.
 
 ## Inventory mechanism
 
@@ -114,9 +131,12 @@ reads `vagrant ssh-config` and writes `.vagrant/vagrant-env.sh`:
 ```sh
 export BASELINE_VAGRANT_HOST='192.168.121.x'
 export BASELINE_VAGRANT_PORT='22'
-export BASELINE_VAGRANT_USER='vagrant'
-export BASELINE_VAGRANT_KEY='/abs/path/.vagrant/machines/main/libvirt/private_key'
+export BASELINE_VAGRANT_USER='debian'
+export BASELINE_VAGRANT_KEY='/abs/path/.vagrant/test_mldsa44_ed25519'
 ```
+
+`scripts/vagrant-inventory.sh --bootstrap` writes the initial `vagrant` user and
+the RSA insecure key instead; it is used only for the first bootstrap.
 
 `inventories/vagrant/hosts.yml` reads those variables, so the checked-in
 inventory stays static. Every Ansible target in the Makefile sources the file
@@ -131,5 +151,6 @@ make vagrant-up
 make vagrant-test
 ```
 
-A destroyed and recreated VM is the clean-installation test: the administrative
-SSH key must be read from `config/user.yml` and installed automatically.
+A destroyed and recreated VM is the clean-installation test: the temporary
+hybrid test key is regenerated and installed automatically. `make
+vagrant-destroy` removes `.vagrant/test_mldsa44_ed25519` and its public key.
