@@ -26,6 +26,10 @@
     - name: Refresh the APT package index
       ansible.builtin.apt:
         update_cache: true
+      register: baseline_maintenance_apt
+      until: baseline_maintenance_apt is succeeded
+      retries: 5
+      delay: 5
       changed_when: false
 
     # The apt module cannot simulate an upgrade.
