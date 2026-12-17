@@ -5,9 +5,9 @@
 # upgrade never pulls unrelated packages from backports.
 
 Package: {{ baseline_apt_backports_packages | join(' ') }}
-Pin: release a={{ baseline_apt_backports_suite }}
+Pin: release n={{ baseline_apt_backports_suite }}
 Pin-Priority: 500
 
 Package: *
-Pin: release a={{ baseline_apt_backports_suite }}
+Pin: release n={{ baseline_apt_backports_suite }}
 Pin-Priority: 100
