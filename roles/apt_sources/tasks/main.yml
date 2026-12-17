@@ -26,6 +26,21 @@
     group: root
     mode: "0644"
 
+- name: Pin trixie-backports to the OpenSSH packages
+  ansible.builtin.template:
+    src: openssh-backports.pref.j2
+    dest: "{{ baseline_apt_backports_pin_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: baseline_apt_backports_enabled
+
+- name: Remove the backports pinning when backports are disabled
+  ansible.builtin.file:
+    path: "{{ baseline_apt_backports_pin_file }}"
+    state: absent
+  when: not baseline_apt_backports_enabled
+
 - name: Remove superseded repository files
   ansible.builtin.file:
     path: "{{ item }}"
@@ -91,6 +106,9 @@
       - baseline_apt_policy.stdout is search('\\b' ~ baseline_apt_debian_suite ~ '/')
       - baseline_apt_policy.stdout is search('\\b' ~ baseline_apt_debian_updates_suite ~ '/')
       - baseline_apt_policy.stdout is search('\\b' ~ baseline_apt_debian_security_suite ~ '/')
+      - >-
+        not (baseline_apt_backports_enabled | bool)
+        or baseline_apt_policy.stdout is search('\\b' ~ baseline_apt_backports_suite ~ '/')
     fail_msg: >-
       Expected Debian 13 suites are not present after configuring
       {{ baseline_apt_sources_file }}.

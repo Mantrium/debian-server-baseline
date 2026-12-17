@@ -11,3 +11,11 @@ URIs: {{ baseline_apt_debian_security_uri }}
 Suites: {{ baseline_apt_debian_security_suite }}
 Components: {{ baseline_apt_debian_components | join(' ') }}
 Signed-By: {{ baseline_apt_keyring }}
+{% if baseline_apt_backports_enabled %}
+
+Types: deb
+URIs: {{ baseline_apt_backports_uri }}
+Suites: {{ baseline_apt_backports_suite }}
+Components: {{ baseline_apt_backports_components | join(' ') }}
+Signed-By: {{ baseline_apt_keyring }}
+{% endif %}
