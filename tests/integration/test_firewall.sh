@@ -7,8 +7,7 @@
 
 table="baseline_filter"
 admin="$(user_config admin_username)"
-public_key="$(user_config_resolved ssh_public_key_path)"
-private_key="${public_key%.pub}"
+private_key="$BASELINE_VAGRANT_KEY"
 
 assert_eq "nftables is enabled" "enabled" "$(guest 'systemctl is-enabled nftables')"
 assert_eq "nftables is active" "active" "$(guest 'systemctl is-active nftables')"

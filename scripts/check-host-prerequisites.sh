@@ -71,9 +71,27 @@ else
 fi
 
 echo
-echo "== SSH key pair =="
-for f in "$HOME/.ssh/id_ed25519" "$HOME/.ssh/id_ed25519.pub"; do
-  if [ -f "$f" ]; then ok "$f"; else bad "$f" "ssh-keygen -t ed25519"; fi
+echo "== Host OpenSSH post-quantum support =="
+if have ssh; then
+  note "OpenSSH version" "$(ssh -V 2>&1)"
+  if ssh -Q kex 2>/dev/null | grep -Fxq mlkem768x25519-sha256; then
+    ok "mlkem768x25519-sha256"
+  else
+    bad "mlkem768x25519-sha256" "install OpenSSH 10.6 or newer"
+  fi
+  if ssh -Q key 2>/dev/null | grep -Fxq ssh-mldsa44-ed25519; then
+    ok "ssh-mldsa44-ed25519"
+  else
+    bad "ssh-mldsa44-ed25519" "install OpenSSH 10.6 or newer"
+  fi
+else
+  bad "ssh"
+fi
+
+echo
+echo "== Hybrid administrator key pair =="
+for f in "$HOME/.ssh/id_mldsa44_ed25519" "$HOME/.ssh/id_mldsa44_ed25519.pub"; do
+  if [ -f "$f" ]; then ok "$f"; else bad "$f" "ssh-keygen -t mldsa44-ed25519 -f ~/.ssh/id_mldsa44_ed25519"; fi
 done
 
 echo

@@ -6,10 +6,9 @@
 . "$(dirname "$0")/lib.sh"
 
 admin="$(user_config admin_username)"
-public_key="$(user_config_resolved ssh_public_key_path)"
-private_key="${public_key%.pub}"
+private_key="$BASELINE_VAGRANT_KEY"
 
-effective="$(guest_root 'sshd -T')"
+effective="$(guest_root 'sshd -T' | tr '[:upper:]' '[:lower:]')"
 
 assert_contains "root login is disabled" "$effective" "permitrootlogin no"
 assert_contains "public key authentication is enabled" "$effective" "pubkeyauthentication yes"
@@ -60,8 +59,19 @@ root_login="$(ssh \
   "root@$BASELINE_VAGRANT_HOST" true 2>&1)"
 assert_contains "root login is refused" "$root_login" "Permission denied"
 
-# Vagrant's own access must be untouched.
-assert_eq "vagrant ssh still works" "0" \
-  "$(vagrant ssh -c 'true' >/dev/null 2>&1; echo $?)"
+# The initial Vagrant key is classical and must be rejected once the strict
+# post-quantum policy is active.
+vagrant_key="$REPO_ROOT/.vagrant/machines/main/libvirt/private_key"
+vagrant_login="$(ssh -i "$vagrant_key" \
+  -o IdentitiesOnly=yes \
+  -o PreferredAuthentications=publickey \
+  -o StrictHostKeyChecking=accept-new \
+  -o UserKnownHostsFile="$REPO_ROOT/.vagrant/known_hosts" \
+  -o LogLevel=ERROR \
+  -o BatchMode=yes \
+  -o ConnectTimeout=10 \
+  -p "$BASELINE_VAGRANT_PORT" \
+  "vagrant@$BASELINE_VAGRANT_HOST" true 2>&1)"
+assert_contains "the initial Vagrant classical key is rejected" "$vagrant_login" "Permission denied"
 
 finish

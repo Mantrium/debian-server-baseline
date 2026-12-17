@@ -2,7 +2,10 @@
 server_hostname: myserver
 admin_username: admin
 server_timezone: Etc/UTC
-ssh_public_key_path: /home/user/.ssh/id_ed25519.pub
+# The administrator key must be a hybrid ML-DSA-44 + Ed25519 key. Generate it
+# on the controller with:
+#   ssh-keygen -t mldsa44-ed25519 -f ~/.ssh/id_mldsa44_ed25519
+ssh_public_key_path: /home/user/.ssh/id_mldsa44_ed25519.pub
 
 # Block IPv6 at the host nftables firewall (input, forward and output). The
 # kernel IPv6 stack is left untouched; only the firewall drops IPv6 packets.

@@ -21,12 +21,17 @@
     group: "{{ admin_username }}"
     mode: "0700"
 
+# ansible.posix.authorized_key rejects the hybrid ssh-mldsa44-ed25519 key
+# type, so the key is appended directly. Existing keys are preserved.
 - name: Install the administrative user's public key
-  ansible.posix.authorized_key:
-    user: "{{ admin_username }}"
-    key: "{{ baseline_ssh_public_key }}"
+  ansible.builtin.lineinfile:
+    path: "/home/{{ admin_username }}/.ssh/authorized_keys"
+    line: "{{ baseline_ssh_public_key }}"
     state: present
-    exclusive: false
+    create: true
+    owner: "{{ admin_username }}"
+    group: "{{ admin_username }}"
+    mode: "0600"
 
 - name: Restrict the administrative user's authorized_keys
   ansible.builtin.file:
@@ -47,12 +52,26 @@
   loop_control:
     label: "{{ item.name }}"
 
+- name: Create the additional users' SSH directories
+  ansible.builtin.file:
+    path: "/home/{{ item.name }}/.ssh"
+    state: directory
+    owner: "{{ item.name }}"
+    group: "{{ item.name }}"
+    mode: "0700"
+  loop: "{{ baseline_additional_users | selectattr('ssh_public_key_path', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
 - name: Install the additional users' public keys
-  ansible.posix.authorized_key:
-    user: "{{ item.name }}"
-    key: "{{ lookup('file', item.ssh_public_key_path) }}"
+  ansible.builtin.lineinfile:
+    path: "/home/{{ item.name }}/.ssh/authorized_keys"
+    line: "{{ lookup('file', item.ssh_public_key_path) | trim }}"
     state: present
-    exclusive: false
+    create: true
+    owner: "{{ item.name }}"
+    group: "{{ item.name }}"
+    mode: "0600"
   loop: "{{ baseline_additional_users | selectattr('ssh_public_key_path', 'defined') | list }}"
   loop_control:
     label: "{{ item.name }}"

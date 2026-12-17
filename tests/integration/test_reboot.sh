@@ -6,8 +6,7 @@
 . "$(dirname "$0")/lib.sh"
 
 admin="$(user_config admin_username)"
-public_key="$(user_config_resolved ssh_public_key_path)"
-private_key="${public_key%.pub}"
+private_key="$BASELINE_VAGRANT_KEY"
 
 before_boot="$(guest 'cat /proc/sys/kernel/random/boot_id')"
 
@@ -37,9 +36,12 @@ firewall="$(guest_root 'nft list table inet baseline_filter')"
 assert_contains "the firewall table persists" "$firewall" "policy drop"
 assert_eq "the firewall service is enabled" "enabled" "$(guest 'systemctl is-enabled nftables')"
 
-sshd="$(guest_root 'sshd -T')"
+sshd="$(guest_root 'sshd -T' | tr '[:upper:]' '[:lower:]')"
 assert_contains "the SSH hardening persists" "$sshd" "permitrootlogin no"
 assert_contains "MaxAuthTries persists" "$sshd" "maxauthtries 3"
+assert_contains "the post-quantum key exchange persists" "$sshd" "kexalgorithms mlkem768x25519-sha256"
+assert_contains "the hybrid host key algorithm persists" "$sshd" "hostkeyalgorithms ssh-mldsa44-ed25519"
+assert_contains "the hybrid administrator authentication persists" "$sshd" "pubkeyacceptedalgorithms ssh-mldsa44-ed25519"
 
 assert_nonempty "the journal directory persists" \
   "$(guest_root 'find /var/log/journal -mindepth 1 -maxdepth 1 -type d')"

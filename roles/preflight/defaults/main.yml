@@ -6,11 +6,8 @@ baseline_required_user_vars:
   - admin_username
   - server_timezone
   - ssh_public_key_path
+# The administrator key must be a hybrid ML-DSA-44 + Ed25519 key. Classical
+# RSA, ECDSA and Ed25519 keys are rejected before the SSH configuration is
+# applied.
 baseline_ssh_key_types:
-  - ssh-ed25519
-  - ssh-rsa
-  - ecdsa-sha2-nistp256
-  - ecdsa-sha2-nistp384
-  - ecdsa-sha2-nistp521
-  - sk-ssh-ed25519@openssh.com
-  - sk-ecdsa-sha2-nistp256@openssh.com
+  - ssh-mldsa44-ed25519

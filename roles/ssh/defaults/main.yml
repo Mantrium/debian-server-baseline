@@ -10,3 +10,33 @@ baseline_ssh_permit_empty_passwords: "no"
 baseline_ssh_x11_forwarding: "no"
 baseline_ssh_max_auth_tries: 3
 baseline_ssh_login_grace_time: 30
+
+# Post-quantum SSH. OpenSSH 10.6 or newer provides the hybrid ML-DSA-44 +
+# Ed25519 signature algorithm. Debian 13 stable ships OpenSSH 10.0, so the
+# OpenSSH packages come from trixie-backports; apt_sources pins only these
+# packages to that suite.
+baseline_ssh_backports_suite: trixie-backports
+baseline_ssh_backports_packages:
+  - openssh-client
+  - openssh-common
+  - openssh-server
+  - openssh-sftp-server
+baseline_ssh_min_version: "10.6"
+
+# Hybrid ML-KEM-768 + X25519 key exchange. No classical-only fallback.
+baseline_ssh_kex_algorithms: mlkem768x25519-sha256
+
+# Hybrid ML-DSA-44 + Ed25519 host and administrator authentication.
+baseline_ssh_host_key_algorithms: ssh-mldsa44-ed25519
+baseline_ssh_pubkey_accepted_algorithms: ssh-mldsa44-ed25519
+baseline_ssh_host_key_type: mldsa44-ed25519
+baseline_ssh_host_key_file: /etc/ssh/ssh_host_mldsa44_ed25519_key
+
+# Classical host keys are removed so only the hybrid host key is offered.
+baseline_ssh_classical_host_key_files:
+  - /etc/ssh/ssh_host_rsa_key
+  - /etc/ssh/ssh_host_rsa_key.pub
+  - /etc/ssh/ssh_host_ecdsa_key
+  - /etc/ssh/ssh_host_ecdsa_key.pub
+  - /etc/ssh/ssh_host_ed25519_key
+  - /etc/ssh/ssh_host_ed25519_key.pub
