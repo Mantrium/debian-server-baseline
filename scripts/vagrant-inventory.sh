@@ -17,6 +17,11 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# The none communicator is an experimental Vagrant feature. It is required
+# because Vagrant's net-ssh communicator cannot negotiate the post-quantum
+# SSH algorithms.
+export VAGRANT_EXPERIMENTAL="${VAGRANT_EXPERIMENTAL:-none_communicator}"
+
 MODE="admin"
 if [ "${1:-}" = "--bootstrap" ]; then
   MODE="bootstrap"

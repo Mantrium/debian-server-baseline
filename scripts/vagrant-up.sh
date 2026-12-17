@@ -13,6 +13,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PROVIDER="${BASELINE_VM_PROVIDER:-libvirt}"
+
+# The none communicator is an experimental Vagrant feature. It is required
+# because Vagrant's net-ssh communicator cannot negotiate the post-quantum
+# SSH algorithms.
+export VAGRANT_EXPERIMENTAL="${VAGRANT_EXPERIMENTAL:-none_communicator}"
 TEST_KEY="$PWD/.vagrant/test_mldsa44_ed25519"
 
 vagrant up --provider="$PROVIDER" --no-provision
@@ -37,6 +42,15 @@ scripts/vagrant-inventory.sh --bootstrap
 scripts/vagrant-wait.sh
 make bootstrap
 make baseline
+
+# The first baseline replaces the classical host key with the hybrid one. Drop
+# the pre-baseline host key so the administrative connection accepts the new
+# key instead of reporting a changed host key.
+if [ -f .vagrant/known_hosts ]; then
+  host=$(sed -n "s/.*HOST='\(.*\)'/\1/p" .vagrant/vagrant-env.sh)
+  ssh-keygen -R "$host" -f .vagrant/known_hosts >/dev/null 2>&1 || true
+  rm -f .vagrant/known_hosts.old
+fi
 
 # The strict SSH policy now rejects the initial Vagrant key. Switch the
 # inventory to the administrative account and the hybrid test key.

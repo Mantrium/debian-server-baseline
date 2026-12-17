@@ -97,7 +97,7 @@ ssh -i ~/.ssh/id_mldsa44_ed25519 <admin_username>@<host>
 In the Vagrant environment use `make vagrant-ssh`; `vagrant ssh` uses the
 initial Vagrant key and is not expected to work after the baseline.
 
-## `Bad key types '+ssh-mldsa44-ed25519'`
+## `Bad key types 'ssh-mldsa44-ed25519'`
 
 `sshd` is still OpenSSH 10.0. The `trixie-backports` package did not install.
 Check:
