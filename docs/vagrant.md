@@ -57,9 +57,9 @@ The environment uses `cloud-image/debian-13`, pinned to a specific version.
 
 The box injects a `vagrant` user (password `vagrant`, NOPASSWD sudo, the
 standard Vagrant insecure key) through cloud-init with
-`datasource_list: [NoCloud, None]`. That is what makes `vagrant ssh` work out of
-the box, and it is deliberately independent of the administrative account the
-baseline creates.
+`datasource_list: [NoCloud, None]`. That is what makes the initial Vagrant SSH
+connection work out of the box; the baseline later rejects that classical key,
+and `vagrant ssh` is not used after provisioning.
 
 ## Virtual machine specification
 
@@ -107,8 +107,8 @@ is not used; use `make vagrant-ssh`.
 
 1. `vagrant up --no-provision` starts the VM.
 2. The initial Vagrant credentials (the `vagrant` user and the RSA insecure key
-   installed by the box's cloud-init) are used only for `bootstrap.yml`, which
-   ensures `python3` and `python3-apt` exist.
+   installed by the box's cloud-init) are used only for `bootstrap.yml` and the
+   first `baseline.yml`; the first baseline installs the hybrid test key.
 3. A temporary hybrid ML-DSA-44 + Ed25519 test key is generated in
    `.vagrant/test_mldsa44_ed25519`.
 4. The first `baseline.yml` run installs that key for the administrative user,
@@ -133,17 +133,19 @@ reads `vagrant ssh-config` and writes `.vagrant/vagrant-env.sh`:
 ```sh
 export BASELINE_VAGRANT_HOST='192.168.121.x'
 export BASELINE_VAGRANT_PORT='22'
-export BASELINE_VAGRANT_USER='debian'
+export BASELINE_VAGRANT_USER='admin'
 export BASELINE_VAGRANT_KEY='/abs/path/.vagrant/test_mldsa44_ed25519'
 ```
 
 `scripts/vagrant-inventory.sh --bootstrap` writes the initial `vagrant` user and
-the RSA insecure key instead; it is used only for the first bootstrap.
+the RSA insecure key instead; it is used only for the initial bootstrap and the
+first baseline.
 
 `inventories/vagrant/hosts.yml` reads those variables, so the checked-in
-inventory stays static. Every Ansible target in the Makefile sources the file
-and passes `-i inventories/vagrant/hosts.yml`, which is what keeps the
-production inventory from being selected by accident.
+inventory stays static. Every Ansible target that connects to the VM sources
+the file and passes `-i inventories/vagrant/hosts.yml`; `syntax-check` only
+parses the playbooks. This keeps the production inventory from being selected
+by accident.
 
 ## Recreating the machine
 

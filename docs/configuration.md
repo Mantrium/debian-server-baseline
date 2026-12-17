@@ -45,7 +45,7 @@ ssh-keygen -t mldsa44-ed25519 -f ~/.ssh/id_mldsa44_ed25519
 
 ## Where the file is read
 
-`roles/preflight` runs first in every playbook. It:
+`roles/preflight` runs first in every playbook except `bootstrap.yml`. It:
 
 1. checks that `config/user.yml` exists on the controller;
 2. loads it with `include_vars`, so the variables land at host scope;
@@ -76,8 +76,9 @@ It publishes two facts for the later roles:
 |`server_hostname` or `admin_username` malformed|Fails with the accepted pattern.|
 |`server_timezone` not present under `/usr/share/zoneinfo`|Fails naming the timezone.|
 |`baseline_firewall_block_ipv6` not a YAML boolean|Fails naming the variable, its type and the accepted forms.|
-|`baseline_firewall_block_ipv6` true (the default) with `baseline_firewall_enabled: false`|Fails explaining that the firewall is not configured, so the blocking would not be enforced. Disabling the firewall therefore requires `baseline_firewall_block_ipv6: false` as well.|
-|Public key missing, empty, a directory, or not a hybrid `ssh-mldsa44-ed25519` key|Fails with the key path and the key type found.|
+|`baseline_firewall_block_ipv6` true (the `nftables` role default in `baseline.yml`) with `baseline_firewall_enabled: false`|Fails explaining that the firewall is not configured, so the blocking would not be enforced. Disabling the firewall therefore requires `baseline_firewall_block_ipv6: false` as well.|
+|Public key missing, empty, or a directory|Fails with `SSH public key is missing or invalid.`|
+|Public key is not a hybrid `ssh-mldsa44-ed25519` key|Fails with the key path and the key type found.|
 |Matching private key absent|Fails naming the private key path.|
 
 ## Firewall IPv6 blocking
@@ -107,8 +108,9 @@ you.
 ## Related variables
 
 `BASELINE_SSH_PORT` (Vagrant) and `baseline_ssh_port` (the `ssh` and `nftables`
-roles) must agree when the SSH port is changed; see
-[`docs/vagrant.md`](vagrant.md) and [`docs/security.md`](security.md).
+roles) must agree when the SSH port is changed; the Makefile does not derive one
+from the other. See [`docs/vagrant.md`](vagrant.md) and
+[`docs/security.md`](security.md).
 
 The `BASELINE_VM_*` environment variables select the Vagrant box, size and
 provider; see [`docs/vagrant.md`](vagrant.md).

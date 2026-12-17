@@ -139,7 +139,8 @@ the hybrid ML-DSA host key. The Vagrantfile sets `config.vm.communicator =
 `scripts/vagrant-up.sh`:
 
 1. starts the VM with `vagrant up --no-provision`;
-2. uses the initial Vagrant credentials only for `bootstrap.yml`;
+2. uses the initial Vagrant credentials only for `bootstrap.yml` and the first
+   `baseline.yml`;
 3. generates a temporary hybrid test key in `.vagrant/test_mldsa44_ed25519`;
 4. runs the first `baseline.yml`, which installs the test key for the
    administrative user;
@@ -153,7 +154,7 @@ integration test uses the host's OpenSSH client. `vagrant ssh` is not used; use
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `Bad key types '+ssh-mldsa44-ed25519'` | `sshd` is still OpenSSH 10.0 | Check `dpkg-query -W openssh-server` and `apt-cache policy openssh-server`; re-run `baseline.yml`. |
+| `Bad key types 'ssh-mldsa44-ed25519'` | `sshd` is still OpenSSH 10.0 | Check `dpkg-query -W openssh-server` and `apt-cache policy openssh-server`; re-run `baseline.yml`. |
 | `no matching key exchange method found` | The client does not support `mlkem768x25519-sha256` | Upgrade the client to OpenSSH 10.0 or newer. |
 | `no matching host key type found` | The client does not support `ssh-mldsa44-ed25519` | Upgrade the client to OpenSSH 10.6 or newer. |
 | `Permission denied (publickey)` | The administrator key is not `ssh-mldsa44-ed25519` or is not installed | Check `ssh-keygen -lf` and `authorized_keys`. |

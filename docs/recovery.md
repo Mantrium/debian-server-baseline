@@ -56,7 +56,7 @@ nft -f /etc/nftables.d/10-server-baseline.nft
 ```
 
 To disable the firewall permanently, set `baseline_firewall_enabled: false` and
-re-run `baseline.yml`.
+`baseline_firewall_block_ipv6: false` and re-run `baseline.yml`.
 
 ## SSH recovery
 
