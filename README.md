@@ -44,7 +44,7 @@ make tools
 make collections
 
 # 2. Generate the hybrid administrator key and create your configuration
-ssh-keygen -t mldsa44-ed25519 -f ~/.ssh/id_mldsa44_ed25519
+ssh-keygen -t mldsa44-ed25519 -f ~/.ssh/id_mldsa44_ed25519 -C "YOUR ALIAS/EMAIL"
 cp -n config/user.example.yml config/user.yml
 $EDITOR config/user.yml
 
