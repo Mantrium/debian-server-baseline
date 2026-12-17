@@ -1,9 +1,73 @@
 ---
-# Harden the OpenSSH server.
+# Harden the OpenSSH server and require post-quantum hybrid algorithms.
 #
 # The 00- prefix matters: Debian's sshd_config includes sshd_config.d/*.conf
 # first and sshd uses the first value it sees, so this file wins over any other
 # drop-in.
+
+- name: Install the post-quantum OpenSSH packages from trixie-backports
+  ansible.builtin.apt:
+    name: "{{ baseline_ssh_backports_packages }}"
+    state: latest
+    default_release: "{{ baseline_ssh_backports_suite }}"
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Read the installed OpenSSH server version
+  ansible.builtin.command:
+    argv:
+      - dpkg-query
+      - -W
+      - -f=${Version}
+      - openssh-server
+  register: baseline_ssh_server_version
+  changed_when: false
+
+- name: Assert the installed OpenSSH supports hybrid ML-DSA signatures
+  ansible.builtin.assert:
+    that:
+      - baseline_ssh_server_version.stdout is search('~bpo13')
+      - baseline_ssh_server_version.stdout is version('1:' ~ baseline_ssh_min_version, '>=')
+    fail_msg: >-
+      openssh-server {{ baseline_ssh_server_version.stdout }} does not provide
+      OpenSSH {{ baseline_ssh_min_version }} or newer from trixie-backports.
+    success_msg: "OpenSSH server: {{ baseline_ssh_server_version.stdout }}"
+
+- name: Generate the hybrid ML-DSA host key
+  ansible.builtin.command:
+    argv:
+      - ssh-keygen
+      - -t
+      - "{{ baseline_ssh_host_key_type }}"
+      - -f
+      - "{{ baseline_ssh_host_key_file }}"
+      - -N
+      - ""
+      - -C
+      - "{{ server_hostname }} host key"
+    creates: "{{ baseline_ssh_host_key_file }}"
+
+- name: Enforce the hybrid host key permissions
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ baseline_ssh_host_key_file }}"
+      mode: "0600"
+    - path: "{{ baseline_ssh_host_key_file }}.pub"
+      mode: "0644"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Remove classical SSH host keys
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ baseline_ssh_classical_host_key_files }}"
+  loop_control:
+    label: "{{ item }}"
 
 - name: Configure the SSH daemon
   ansible.builtin.template:
@@ -24,11 +88,20 @@
 - name: Assert the effective SSH configuration matches the baseline
   ansible.builtin.assert:
     that:
-      - "'permitrootlogin no' in baseline_sshd_effective.stdout"
-      - "'pubkeyauthentication yes' in baseline_sshd_effective.stdout"
-      - "'passwordauthentication no' in baseline_sshd_effective.stdout"
-      - "'kbdinteractiveauthentication no' in baseline_sshd_effective.stdout"
-      - "'permitemptypasswords no' in baseline_sshd_effective.stdout"
-      - "'x11forwarding no' in baseline_sshd_effective.stdout"
-      - "'maxauthtries 3' in baseline_sshd_effective.stdout"
+      - "'permitrootlogin no' in baseline_sshd_effective.stdout | lower"
+      - "'pubkeyauthentication yes' in baseline_sshd_effective.stdout | lower"
+      - "'passwordauthentication no' in baseline_sshd_effective.stdout | lower"
+      - "'kbdinteractiveauthentication no' in baseline_sshd_effective.stdout | lower"
+      - "'permitemptypasswords no' in baseline_sshd_effective.stdout | lower"
+      - "'x11forwarding no' in baseline_sshd_effective.stdout | lower"
+      - "'maxauthtries 3' in baseline_sshd_effective.stdout | lower"
+      - "'kexalgorithms ' ~ baseline_ssh_kex_algorithms in baseline_sshd_effective.stdout | lower"
+      - "'hostkeyalgorithms ' ~ baseline_ssh_host_key_algorithms in baseline_sshd_effective.stdout | lower"
+      - >-
+        'pubkeyacceptedalgorithms ' ~ baseline_ssh_pubkey_accepted_algorithms
+        in baseline_sshd_effective.stdout | lower
+      - "'hostkey ' ~ baseline_ssh_host_key_file in baseline_sshd_effective.stdout | lower"
+      - >-
+        baseline_sshd_effective.stdout_lines | map('lower')
+        | select('match', '^hostkey ') | list | length == 1
     fail_msg: "Effective sshd configuration does not match the baseline."

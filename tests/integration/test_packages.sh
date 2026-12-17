@@ -15,6 +15,9 @@ for pkg in $packages; do
     "$(guest "dpkg-query -W -f='\${Status}' $pkg 2>/dev/null")"
 done
 
+openssh_version="$(guest "dpkg-query -W -f='\${Version}' openssh-server")"
+assert_contains "openssh-server is the post-quantum backport" "$openssh_version" "~bpo13"
+
 for cmd in git nvim jq ss ping dig tcpdump lsof ethtool btop iftop sar; do
   # ethtool and iftop live in /usr/sbin, which is not on a non-root PATH.
   assert_eq "$cmd is executable" "ok" \

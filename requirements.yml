@@ -1,3 +1,4 @@
 ---
-collections:
-  - name: ansible.posix
+# The baseline uses only ansible.builtin modules. The file is kept so that
+# `make collections` remains a stable entry point for adding collections.
+collections: []

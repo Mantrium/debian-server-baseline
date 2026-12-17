@@ -102,11 +102,14 @@
   ansible.builtin.set_fact:
     baseline_ssh_public_key: "{{ lookup('file', ssh_public_key_path) | trim }}"
 
-- name: Assert the SSH public key is a recognised key type
+- name: Assert the SSH public key is a hybrid ML-DSA-44 + Ed25519 key
   ansible.builtin.assert:
     that:
       - baseline_ssh_public_key.split() | first in baseline_ssh_key_types
-    fail_msg: "{{ ssh_public_key_path }} does not contain a recognised SSH public key."
+    fail_msg: >-
+      {{ ssh_public_key_path }} is not a hybrid ML-DSA-44 + Ed25519 public key
+      (found '{{ baseline_ssh_public_key.split() | first }}'). Generate one on
+      the controller with: ssh-keygen -t mldsa44-ed25519 -f ~/.ssh/id_mldsa44_ed25519
 
 - name: Derive the matching private key path
   ansible.builtin.set_fact:

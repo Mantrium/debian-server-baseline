@@ -15,3 +15,10 @@ X11Forwarding {{ baseline_ssh_x11_forwarding }}
 
 MaxAuthTries {{ baseline_ssh_max_auth_tries }}
 LoginGraceTime {{ baseline_ssh_login_grace_time }}
+
+# Post-quantum SSH. The hybrid algorithms are the only ones offered; there is
+# no classical-only fallback.
+KexAlgorithms {{ baseline_ssh_kex_algorithms }}
+HostKeyAlgorithms {{ baseline_ssh_host_key_algorithms }}
+PubkeyAcceptedAlgorithms {{ baseline_ssh_pubkey_accepted_algorithms }}
+HostKey {{ baseline_ssh_host_key_file }}

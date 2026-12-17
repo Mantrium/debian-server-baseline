@@ -20,8 +20,8 @@ assert_eq "authorized_keys is 0600" "600" \
 assert_eq "authorized_keys is owned by $admin" "$admin:$admin" \
   "$(guest_root "stat -c '%U:%G' /home/$admin/.ssh/authorized_keys")"
 
-public_key="$(user_config_resolved ssh_public_key_path)"
-assert_nonempty "the configured public key path resolves" "$public_key"
+public_key="${BASELINE_VAGRANT_KEY}.pub"
+assert_nonempty "the test public key path resolves" "$public_key"
 
 expected_fingerprint="$(ssh-keygen -lf "$public_key" 2>/dev/null | awk '{print $2}')"
 assert_nonempty "the configured public key has a fingerprint" "$expected_fingerprint"
@@ -30,7 +30,7 @@ assert_contains "the configured public key is installed" \
   "$expected_fingerprint"
 
 # Log in the way an operator would, using the matching private key.
-private_key="${public_key%.pub}"
+private_key="$BASELINE_VAGRANT_KEY"
 login="$(ssh -i "$private_key" \
   -o StrictHostKeyChecking=accept-new \
   -o UserKnownHostsFile="$REPO_ROOT/.vagrant/known_hosts" \
