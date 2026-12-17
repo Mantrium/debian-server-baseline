@@ -52,9 +52,16 @@ $EDITOR config/user.yml
 make check-host
 make vagrant-up
 
-# 4. Run the integration tests
+# 4. Open a shell on the VM as the administrative user
+make vagrant-ssh
+
+# 5. Run the integration tests
 make vagrant-test
 ```
+
+`make vagrant-ssh` connects as the administrative user with the temporary
+hybrid test key in `.vagrant/test_mldsa44_ed25519`. `vagrant ssh` is not used
+because the strict post-quantum policy rejects the initial Vagrant key.
 
 ## Production
 
