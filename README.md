@@ -100,7 +100,7 @@ ongoing operation.
 |---|---|
 |`make help`|List every target.|
 |`make vagrant-up`|Create and provision the Vagrant VM.|
-|`make vagrant-provision`|Re-run the Ansible provisioners.|
+|`make vagrant-provision`|Re-run the baseline against the VM.|
 |`make vagrant-ssh`|Open an SSH session to the VM.|
 |`make vagrant-test`|Run the integration test suite.|
 |`make baseline`|Run `playbooks/baseline.yml`; `EXTRA_VARS=...` passes extra variables, for example `EXTRA_VARS='-e @tests/fixtures/firewall-block-ipv6.yml'`.|
