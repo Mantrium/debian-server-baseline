@@ -72,8 +72,8 @@ and `vagrant ssh` is not used after provisioning.
 |Disk|30 GB|`BASELINE_VM_DISK`|
 |Provider|libvirt (KVM/QEMU)|`BASELINE_VM_PROVIDER`|
 |Networking|Provider-managed NAT|—|
-|SSH|Vagrant-managed|`BASELINE_SSH_PORT`|
-|Provisioning|Ansible remote provisioner|—|
+|SSH|Native OpenSSH client|`BASELINE_SSH_PORT`|
+|Provisioning|`scripts/vagrant-up.sh` over native OpenSSH|—|
 |Python|Python 3 + `python3-apt`|—|
 
 Copy `.env.example` to `.env` to override any of them; the Makefile sources
