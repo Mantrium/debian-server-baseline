@@ -49,3 +49,20 @@
     line: "LANG={{ baseline_locale }}"
     create: true
     mode: "0644"
+
+# The handler only runs when /etc/locale.gen changes. A failed earlier run can
+# leave the file correct without the locale having been generated, so check the
+# generated locale directly and converge.
+- name: Read the generated locales
+  ansible.builtin.command:
+    cmd: locale -a
+  register: baseline_generated_locales
+  changed_when: false
+
+- name: Generate the configured locale
+  ansible.builtin.command:
+    cmd: locale-gen {{ baseline_locale }}
+  when: >-
+    (baseline_locale | lower | replace('-', ''))
+    not in (baseline_generated_locales.stdout_lines | map('lower') | map('replace', '-', '') | list)
+  changed_when: true
