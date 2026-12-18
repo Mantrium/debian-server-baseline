@@ -108,14 +108,16 @@
     - name: Compute the post-quantum SSH status
       ansible.builtin.set_fact:
         baseline_security_pq_kex: >-
-          {{ 'PASS' if 'kexalgorithms mlkem768x25519-sha256' in baseline_security_sshd.stdout | lower else 'FAIL' }}
+          {{ 'PASS' if 'kexalgorithms mlkem768x25519-sha256'
+             in (baseline_security_sshd.stdout_lines | map('lower') | list) else 'FAIL' }}
         baseline_security_pq_host_key: >-
-          {{ 'PASS' if 'hostkeyalgorithms ssh-mldsa44-ed25519' in baseline_security_sshd.stdout | lower else 'FAIL' }}
+          {{ 'PASS' if 'hostkeyalgorithms ssh-mldsa44-ed25519'
+             in (baseline_security_sshd.stdout_lines | map('lower') | list) else 'FAIL' }}
         baseline_security_pq_admin_auth: >-
           {{ 'PASS' if 'pubkeyacceptedalgorithms ssh-mldsa44-ed25519'
-             in baseline_security_sshd.stdout | lower else 'FAIL' }}
+             in (baseline_security_sshd.stdout_lines | map('lower') | list) else 'FAIL' }}
         baseline_security_pq_host_key_type: >-
-          {{ 'PASS' if 'ssh-mldsa44-ed25519' in baseline_security_host_key_types.stdout else 'FAIL' }}
+          {{ 'PASS' if baseline_security_host_key_types.stdout_lines == ['ssh-mldsa44-ed25519'] else 'FAIL' }}
 
     - name: Read the firewall ruleset
       ansible.builtin.command:
@@ -167,6 +169,9 @@
 
           Effective:
           {{ baseline_security_sshd.stdout_lines | map('lower') | select('match', '^kexalgorithms ') | join('\n') }}
+
+          ## Available SSH key types
+          {{ baseline_security_ssh_key_types.stdout }}
 
           ## SSH host-key algorithms
           Effective:

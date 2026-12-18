@@ -274,12 +274,6 @@
   loop_control:
     label: "{{ item.item }}"
 
-- name: Report the verification summary
-  ansible.builtin.debug:
-    msg: >-
-      All baseline checks passed for {{ server_hostname }}
-      ({{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}).
-
 # Post-quantum SSH and OpenSSL checks.
 
 - name: Read the OpenSSH client version
@@ -346,14 +340,18 @@
 - name: Assert the effective SSH configuration requires post-quantum algorithms
   ansible.builtin.assert:
     that:
-      - "'kexalgorithms ' ~ baseline_verification_ssh_kex_algorithms in baseline_verification_sshd.stdout | lower"
       - >-
-        'hostkeyalgorithms ' ~ baseline_verification_ssh_host_key_algorithms
-        in baseline_verification_sshd.stdout | lower
+        ('kexalgorithms ' ~ baseline_verification_ssh_kex_algorithms)
+        in (baseline_verification_sshd.stdout_lines | map('lower') | list)
       - >-
-        'pubkeyacceptedalgorithms ' ~ baseline_verification_ssh_pubkey_accepted_algorithms
-        in baseline_verification_sshd.stdout | lower
-      - "'hostkey ' ~ baseline_verification_ssh_host_key_file in baseline_verification_sshd.stdout | lower"
+        ('hostkeyalgorithms ' ~ baseline_verification_ssh_host_key_algorithms)
+        in (baseline_verification_sshd.stdout_lines | map('lower') | list)
+      - >-
+        ('pubkeyacceptedalgorithms ' ~ baseline_verification_ssh_pubkey_accepted_algorithms)
+        in (baseline_verification_sshd.stdout_lines | map('lower') | list)
+      - >-
+        ('hostkey ' ~ baseline_verification_ssh_host_key_file)
+        in (baseline_verification_sshd.stdout_lines | map('lower') | list)
       - >-
         baseline_verification_sshd.stdout_lines | map('lower')
         | select('match', '^hostkey ') | list | length == 1
@@ -430,3 +428,9 @@
     success_msg: >-
       {{ baseline_verification_openssl_version.stdout }}:
       {{ baseline_verification_openssl_mlkem_algorithm }} available
+
+- name: Report the verification summary
+  ansible.builtin.debug:
+    msg: >-
+      All baseline checks passed for {{ server_hostname }}
+      ({{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}).

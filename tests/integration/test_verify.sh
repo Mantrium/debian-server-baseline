@@ -50,6 +50,7 @@ assert_contains "the audit shows the hardened SSH configuration" "$audit" "Permi
 assert_contains "the audit shows the firewall table" "$audit" "table inet baseline_filter"
 assert_contains "the audit lists OpenSSH and OpenSSL versions" "$audit" "## OpenSSH and OpenSSL versions"
 assert_contains "the audit lists SSH key exchange algorithms" "$audit" "## SSH key exchange algorithms"
+assert_contains "the audit lists available SSH key types" "$audit" "## Available SSH key types"
 assert_contains "the audit lists SSH host-key algorithms" "$audit" "## SSH host-key algorithms"
 assert_contains "the audit lists administrator authentication algorithms" "$audit" "## SSH administrator authentication algorithms"
 assert_contains "the audit lists installed host-key types" "$audit" "## Installed SSH host-key types"

@@ -39,9 +39,12 @@ assert_eq "the firewall service is enabled" "enabled" "$(guest 'systemctl is-ena
 sshd="$(guest_root 'sshd -T' | tr '[:upper:]' '[:lower:]')"
 assert_contains "the SSH hardening persists" "$sshd" "permitrootlogin no"
 assert_contains "MaxAuthTries persists" "$sshd" "maxauthtries 3"
-assert_contains "the post-quantum key exchange persists" "$sshd" "kexalgorithms mlkem768x25519-sha256"
-assert_contains "the hybrid host key algorithm persists" "$sshd" "hostkeyalgorithms ssh-mldsa44-ed25519"
-assert_contains "the hybrid administrator authentication persists" "$sshd" "pubkeyacceptedalgorithms ssh-mldsa44-ed25519"
+assert_eq "the post-quantum key exchange persists" "kexalgorithms mlkem768x25519-sha256" \
+  "$(printf '%s\n' "$sshd" | grep '^kexalgorithms ')"
+assert_eq "the hybrid host key algorithm persists" "hostkeyalgorithms ssh-mldsa44-ed25519" \
+  "$(printf '%s\n' "$sshd" | grep '^hostkeyalgorithms ')"
+assert_eq "the hybrid administrator authentication persists" "pubkeyacceptedalgorithms ssh-mldsa44-ed25519" \
+  "$(printf '%s\n' "$sshd" | grep '^pubkeyacceptedalgorithms ')"
 
 assert_nonempty "the journal directory persists" \
   "$(guest_root 'find /var/log/journal -mindepth 1 -maxdepth 1 -type d')"
