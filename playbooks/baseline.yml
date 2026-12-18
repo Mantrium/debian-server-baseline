@@ -10,9 +10,9 @@
   gather_facts: true
   roles:
     - preflight
+    - apt_sources
     - apt_upgrade
     - os_identity
-    - apt_sources
     - apt_maintenance
     - base_packages
     - users

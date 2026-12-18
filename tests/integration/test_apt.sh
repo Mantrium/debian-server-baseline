@@ -69,8 +69,8 @@ assert_eq "only the OpenSSH packages come from trixie-backports" \
   "openssh-client openssh-common openssh-server openssh-sftp-server" \
   "$backports_packages"
 
-# apt_upgrade runs before every other role, so a freshly provisioned server has
-# nothing left to upgrade.
+# apt_upgrade runs before the configuration roles, so a freshly provisioned
+# server has nothing left to upgrade.
 assert_eq "no package upgrades are pending" "0" \
   "$(guest 'apt-get -s upgrade 2>/dev/null | grep -c "^Inst "')"
 
