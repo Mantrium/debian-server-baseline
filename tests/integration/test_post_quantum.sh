@@ -16,13 +16,15 @@ ssh_opts=(
   -p "$BASELINE_VAGRANT_PORT"
 )
 
-effective="$(guest_root 'sshd -T' | tr '[:upper:]' '[:lower:]')"
-assert_contains "the effective key exchange is hybrid ML-KEM-768 + X25519" \
-  "$effective" "kexalgorithms mlkem768x25519-sha256"
-assert_contains "the effective host key algorithm is hybrid ML-DSA-44 + Ed25519" \
-  "$effective" "hostkeyalgorithms ssh-mldsa44-ed25519"
-assert_contains "the effective administrator authentication is hybrid ML-DSA-44 + Ed25519" \
-  "$effective" "pubkeyacceptedalgorithms ssh-mldsa44-ed25519"
+kex_line="$(guest_root "sshd -T | tr '[:upper:]' '[:lower:]' | grep '^kexalgorithms '")"
+assert_eq "the effective key exchange is hybrid ML-KEM-768 + X25519" \
+  "kexalgorithms mlkem768x25519-sha256" "$kex_line"
+hostkey_line="$(guest_root "sshd -T | tr '[:upper:]' '[:lower:]' | grep '^hostkeyalgorithms '")"
+assert_eq "the effective host key algorithm is hybrid ML-DSA-44 + Ed25519" \
+  "hostkeyalgorithms ssh-mldsa44-ed25519" "$hostkey_line"
+pubkey_line="$(guest_root "sshd -T | tr '[:upper:]' '[:lower:]' | grep '^pubkeyacceptedalgorithms '")"
+assert_eq "the effective administrator authentication is hybrid ML-DSA-44 + Ed25519" \
+  "pubkeyacceptedalgorithms ssh-mldsa44-ed25519" "$pubkey_line"
 
 assert_contains "the installed OpenSSH advertises mlkem768x25519-sha256" \
   "$(guest 'ssh -Q kex')" "mlkem768x25519-sha256"

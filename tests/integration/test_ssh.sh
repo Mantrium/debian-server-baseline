@@ -60,8 +60,10 @@ root_login="$(ssh \
 assert_contains "root login is refused" "$root_login" "Permission denied"
 
 # The initial Vagrant key is classical and must be rejected once the strict
-# post-quantum policy is active.
-vagrant_key="$REPO_ROOT/.vagrant/machines/main/libvirt/private_key"
+# post-quantum policy is active. The box's cloud-init installs the RSA
+# insecure key; the Ed25519 key from vagrant ssh-config is not installed.
+vagrant_key="${VAGRANT_INSECURE_RSA:-$HOME/.vagrant.d/insecure_private_keys/vagrant.key.rsa}"
+assert_eq "the initial Vagrant key exists" "0" "$([ -f "$vagrant_key" ] && echo 0 || echo 1)"
 vagrant_login="$(ssh -i "$vagrant_key" \
   -o IdentitiesOnly=yes \
   -o PreferredAuthentications=publickey \
