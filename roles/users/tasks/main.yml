@@ -26,6 +26,7 @@
 - name: Install the administrative user's public key
   ansible.builtin.lineinfile:
     path: "/home/{{ admin_username }}/.ssh/authorized_keys"
+    regexp: '^{{ baseline_ssh_public_key.split()[:2] | join(" ") | regex_escape }}(\s|$)'
     line: "{{ baseline_ssh_public_key }}"
     state: present
     create: true
