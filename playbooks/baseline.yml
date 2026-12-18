@@ -33,13 +33,23 @@
         fail_msg: >-
           This baseline targets Debian 13 (Trixie); detected
           {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}.
-  post_tasks:
-    # The ssh role replaces the host key. Reload ssh only after the other
-    # handlers (nftables, journald) have run, so those tasks still use the
-    # pre-change host key and the play does not fail with a changed host key.
-    - name: Reload ssh after the other handlers
-      ansible.builtin.debug:
-        msg: "Reloading ssh after the other handlers"
-      changed_when: true
-      notify: Validate and reload ssh
+
+# The ssh role replaces the host key. Reload ssh in a second play, after the
+# first play's handlers (nftables, journald) have run, so those tasks still use
+# the pre-change host key and the play does not fail with a changed host key.
+- name: Reload SSH after the other handlers
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Validate the SSH daemon configuration
+      ansible.builtin.command:
+        cmd: /usr/sbin/sshd -t
+      changed_when: false
+      when: baseline_ssh_config is changed
+
+    - name: Reload the SSH daemon
+      ansible.builtin.systemd:
+        name: ssh
+        state: reloaded
       when: baseline_ssh_config is changed

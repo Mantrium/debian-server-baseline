@@ -30,7 +30,7 @@
 wins over any other drop-in, including the cloud image's `50-cloud-init.conf`.
 
 The template is validated with `sshd -t -f` before it is written, and the
-handler validates the whole configuration with `sshd -t` before reloading. A
+baseline validates the whole configuration with `sshd -t` before reloading. A
 broken configuration can therefore never be activated.
 
 `PermitRootLogin no` disables root login over SSH entirely. Administrative work

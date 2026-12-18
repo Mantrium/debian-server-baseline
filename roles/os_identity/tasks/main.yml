@@ -40,7 +40,6 @@
     regexp: '^#?\s*{{ baseline_locale | regex_escape }}\s'
     line: "{{ baseline_locale }} {{ baseline_locale_charmap }}"
     state: present
-  notify: Regenerate locales
 
 - name: Select the system locale
   ansible.builtin.lineinfile:
@@ -50,9 +49,8 @@
     create: true
     mode: "0644"
 
-# The handler only runs when /etc/locale.gen changes. A failed earlier run can
-# leave the file correct without the locale having been generated, so check the
-# generated locale directly and converge.
+# Check the generated locale directly so a failed earlier run that left
+# /etc/locale.gen correct still converges.
 - name: Read the generated locales
   ansible.builtin.command:
     cmd: locale -a

@@ -72,7 +72,7 @@ removes the classical host keys; if you need them back, regenerate them with
 `ssh-keygen -A` before reloading. To re-apply the baseline, re-run
 `baseline.yml`.
 
-If a broken configuration was written, `sshd -t` fails and the handler refuses
+If a broken configuration was written, `sshd -t` fails and the baseline refuses
 to reload, so the running daemon keeps the previous configuration. Fix the file
 and re-run.
 

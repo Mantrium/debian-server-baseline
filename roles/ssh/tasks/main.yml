@@ -97,12 +97,18 @@
       - "'permitemptypasswords no' in baseline_sshd_effective.stdout | lower"
       - "'x11forwarding no' in baseline_sshd_effective.stdout | lower"
       - "'maxauthtries 3' in baseline_sshd_effective.stdout | lower"
-      - "'kexalgorithms ' ~ baseline_ssh_kex_algorithms in baseline_sshd_effective.stdout | lower"
-      - "'hostkeyalgorithms ' ~ baseline_ssh_host_key_algorithms in baseline_sshd_effective.stdout | lower"
       - >-
-        'pubkeyacceptedalgorithms ' ~ baseline_ssh_pubkey_accepted_algorithms
-        in baseline_sshd_effective.stdout | lower
-      - "'hostkey ' ~ baseline_ssh_host_key_file in baseline_sshd_effective.stdout | lower"
+        ('kexalgorithms ' ~ baseline_ssh_kex_algorithms)
+        in (baseline_sshd_effective.stdout_lines | map('lower') | list)
+      - >-
+        ('hostkeyalgorithms ' ~ baseline_ssh_host_key_algorithms)
+        in (baseline_sshd_effective.stdout_lines | map('lower') | list)
+      - >-
+        ('pubkeyacceptedalgorithms ' ~ baseline_ssh_pubkey_accepted_algorithms)
+        in (baseline_sshd_effective.stdout_lines | map('lower') | list)
+      - >-
+        ('hostkey ' ~ baseline_ssh_host_key_file)
+        in (baseline_sshd_effective.stdout_lines | map('lower') | list)
       - >-
         baseline_sshd_effective.stdout_lines | map('lower')
         | select('match', '^hostkey ') | list | length == 1
