@@ -27,8 +27,9 @@ end-to-end walkthrough.
    for its default account. The production inventory connects as
    `admin_username` with the hybrid private key; that account must already
    exist and accept the hybrid key. On a Debian cloud image,
-   `admin_username: debian` works as-is; if the provider only gives you `root`,
-   set `ansible_user: root` on the host for the first run.
+   `admin_username: debian` works as-is; if the administrative account does not
+   yet accept the hybrid key, set `ansible_user: root` on the host for the
+   first run.
 3. Note the server's address.
 4. In the provider's firewall or security group, allow TCP 22 from the address
    you manage from. The baseline's own firewall is a second layer, not a
@@ -58,10 +59,12 @@ must already exist and be able to become root, because the connection is made
 before any role runs.
 
 - On a Debian cloud image, `admin_username: debian` works as-is.
-- If your provider only gives you `root`, either create the administrative
-  account first, or set `ansible_user: root` on the host in `hosts.yml` for the
-  first run. The baseline creates the administrative account and installs the
-  key before it disables root login, so later runs use `admin_username`.
+- If the administrative account does not yet accept the hybrid key (for
+  example, the provider only gives you `root`), either create the account and
+  install the key first, or set `ansible_user: root` on the host in `hosts.yml`
+  for the first run. The baseline creates the administrative account and
+  installs the key before it disables root login, so later runs use
+  `admin_username`.
 
 If `sudo` on the server asks for a password, add `--ask-become-pass` to every
 `ansible-playbook` command.
@@ -115,8 +118,16 @@ The first run installs your hybrid key for `admin_username`, then disables
 password authentication, root login and classical-only key exchange, host-key
 and public-key algorithms. It also installs OpenSSH 10.6 or newer from
 `trixie-backports` and replaces the classical host keys with the hybrid
-`ssh-mldsa44-ed25519` host key. Before you close your current session, confirm
-the new one works:
+`ssh-mldsa44-ed25519` host key. The controller's `known_hosts` still holds the
+old host key, so remove it before the next connection:
+
+```bash
+ssh-keygen -R <address>
+```
+
+If you use a dedicated `known_hosts` file for production, remove the old entry
+from that file instead. Before you close your current session, confirm the new
+one works:
 
 ```bash
 ssh -i ~/.ssh/id_mldsa44_ed25519 <admin_username>@<address>

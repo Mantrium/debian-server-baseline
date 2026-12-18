@@ -128,7 +128,9 @@ The account you connected with is not modified unless it is `admin_username`,
 which the baseline creates or updates and whose `authorized_keys` receives the
 hybrid key. The first run also installs OpenSSH 10.6 or newer from
 `trixie-backports` and replaces the classical host keys with the hybrid
-`ssh-mldsa44-ed25519` host key.
+`ssh-mldsa44-ed25519` host key. Remove the old host key from the controller's
+`known_hosts` before the next connection (`ssh-keygen -R <host>`); otherwise
+SSH reports `REMOTE HOST IDENTIFICATION HAS CHANGED`.
 
 Before the SSH daemon is hardened, `users` has already created the
 administrative account and installed the key, so there is always a working way

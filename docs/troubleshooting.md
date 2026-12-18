@@ -85,6 +85,18 @@ OpenSSH to 10.6 or newer. Check with:
 ssh -Q key | grep -Fx ssh-mldsa44-ed25519
 ```
 
+## `REMOTE HOST IDENTIFICATION HAS CHANGED`
+
+The baseline replaced the server's classical host keys with the hybrid
+`ssh-mldsa44-ed25519` host key. Remove the old entry from the controller's
+`known_hosts` and reconnect:
+
+```bash
+ssh-keygen -R <host>
+```
+
+If you use a dedicated `known_hosts` file, pass it with `-f` to `ssh-keygen -R`.
+
 ## `Permission denied (publickey)` after the baseline
 
 The strict policy accepts only `ssh-mldsa44-ed25519` keys. The initial Vagrant
@@ -144,7 +156,8 @@ The production `group_vars/all.yml` resolves `config/user.yml` with
 
 The inventory connects as `admin_username` from `config/user.yml`. That account
 must already exist on the server and accept your key. On a Debian cloud image
-it is `debian`. If your provider only gives you `root`, set `ansible_user: root`
+it is `debian`. If the administrative account does not yet accept the hybrid
+key (for example, the provider only gives you `root`), set `ansible_user: root`
 on the host in `hosts.yml` for the first run; the baseline creates the
 administrative account and installs the key before it disables root login.
 
