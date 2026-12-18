@@ -94,6 +94,17 @@ close the current one. [`docs/production.md`](docs/production.md) covers the
 account Ansible connects as, the provider firewall, multiple servers and
 ongoing operation.
 
+## Deploy times
+
+Measured on a fresh Debian Trixie Vagrant VM and a fresh production server.
+
+|Target|First baseline|
+|---|---|
+|Local Vagrant VM|237.21s|
+|Cloud production server|316s|
+
+The local fresh install took 300.52s with ControlPersist disabled and 305.26s with SSH multiplexing only. Removing the duplicate APT index refresh cut it to 237.21s.
+
 ## Common commands
 
 |Command|Purpose|
