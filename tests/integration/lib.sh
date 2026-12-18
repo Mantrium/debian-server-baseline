@@ -11,6 +11,11 @@ set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
 
+# The Vagrant targets use ansible-vagrant.cfg, which disables SSH multiplexing.
+# Direct test runs and the raw ansible-playbook calls in the tests must use the
+# same configuration.
+export ANSIBLE_CONFIG="${ANSIBLE_CONFIG:-$REPO_ROOT/ansible-vagrant.cfg}"
+
 # Connection details produced by scripts/vagrant-inventory.sh.
 if [ ! -f .vagrant/vagrant-env.sh ]; then
   scripts/vagrant-inventory.sh >/dev/null

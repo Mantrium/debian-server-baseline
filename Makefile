@@ -16,6 +16,14 @@ ANSIBLE_PLAYBOOK := ansible-playbook
 ANSIBLE_LINT     := ansible-lint
 YAMLLINT         := yamllint
 
+# The Vagrant targets use a separate Ansible configuration that disables SSH
+# multiplexing, so a ControlPersist master cannot outlive the run and make
+# `make vagrant-test` appear to hang. syntax-check and lint do not connect and
+# keep the default ansible.cfg.
+VAGRANT_ANSIBLE_CONFIG := ansible-vagrant.cfg
+vagrant-up vagrant-test test bootstrap baseline verify maintenance \
+    security-audit: ANSIBLE_CONFIG := $(VAGRANT_ANSIBLE_CONFIG)
+
 .PHONY: help tools collections check-host vagrant-up vagrant-provision \
         vagrant-ssh vagrant-reload vagrant-status vagrant-destroy vagrant-test \
         bootstrap baseline syntax-check lint test verify maintenance security-audit clean
