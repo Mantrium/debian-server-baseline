@@ -1,13 +1,10 @@
 ---
-# Bring the server up to date before any other role changes it.
+# Bring the server up to date after the APT sources are configured.
 #
-# This role runs first so that every later role configures a patched system,
-# and so that a package the baseline installs is not immediately superseded by
-# one that was already pending.
-
-- name: Update the APT package index
-  ansible.builtin.apt:
-    update_cache: true
+# The apt_sources role refreshes the package index. This role applies pending
+# upgrades from that index so that every later role configures a patched
+# system, and so that a package the baseline installs is not immediately
+# superseded by one that was already pending.
 
 - name: Apply pending package upgrades
   ansible.builtin.apt:

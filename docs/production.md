@@ -165,6 +165,19 @@ ansible-playbook -i inventories/production/hosts.yml playbooks/security-audit.ym
 `maintenance.yml` reports whether a reboot is required. A kernel update needs
 one; see [`docs/maintenance.md`](maintenance.md).
 
+Production runs use the repository's `ansible.cfg`, which enables SSH
+multiplexing (`ControlMaster=auto`, `ControlPersist=60s`). The post-quantum
+hybrid handshake is paid once per run instead of once per task. The control
+socket is `~/.ssh/cm-%r@%h:%p`; if a run is interrupted and a later run hangs
+on the stale master, close it:
+
+```bash
+ssh -O exit -o ControlPath=~/.ssh/cm-%r@%h:%p <host>
+```
+
+Use the same user and port Ansible connects with, so the tokens expand to the
+same socket path.
+
 `make verify`, `make maintenance` and `make security-audit` target the Vagrant
 VM. Against production, use the `ansible-playbook` commands above.
 

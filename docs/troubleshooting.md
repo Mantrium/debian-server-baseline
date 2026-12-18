@@ -170,6 +170,19 @@ password:
 ansible-playbook -i inventories/production/hosts.yml playbooks/baseline.yml --ask-become-pass
 ```
 
+## Ansible run hangs on a stale SSH mux master
+
+Production runs reuse one SSH connection (`ControlMaster=auto`,
+`ControlPersist=60s`). If a run is interrupted, a later run can block on the
+stale control socket. Close it:
+
+```bash
+ssh -O exit -o ControlPath=~/.ssh/cm-%r@%h:%p <host>
+```
+
+Use the same user and port Ansible connects with, so the tokens expand to the
+same socket path.
+
 ## `vagrant up` fails with `ignoring_virtual_size_too_small`
 
 The box disk is already at least as large as `BASELINE_VM_DISK`. The warning is

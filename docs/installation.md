@@ -114,10 +114,11 @@ ansible-playbook -i inventories/production/hosts.yml playbooks/baseline.yml
 ansible-playbook -i inventories/production/hosts.yml playbooks/verify.yml
 ```
 
-`baseline.yml` starts by refreshing the package index and applying pending
-upgrades, then configures the server. It is idempotent: running it again
-immediately reports no changes. A later run may apply upgrades that Debian
-published in the meantime, which is the intended behaviour.
+`baseline.yml` starts by configuring the APT repositories and refreshing the
+package index, then applies pending upgrades and configures the server. It is
+idempotent: running it again immediately reports no changes. A later run may
+apply upgrades that Debian published in the meantime, which is the intended
+behaviour.
 
 ## What the first run does to your access
 
