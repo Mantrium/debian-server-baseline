@@ -117,7 +117,7 @@ is not used; use `make vagrant-ssh`.
    this run.
 5. The inventory is switched to the administrative user and the hybrid test
    key. Every later `make baseline`, `make verify`, `make security-audit` and
-   integration test uses the host's OpenSSH client.
+   integration test uses the host's OpenSSH client and `ansible-vagrant.cfg`.
 
 `make vagrant-provision` runs `playbooks/baseline.yml` with the administrative
 hybrid key. The Makefile overrides `ssh_public_key_path` with
@@ -146,6 +146,13 @@ inventory stays static. Every Ansible target that connects to the VM sources
 the file and passes `-i inventories/vagrant/hosts.yml`; `syntax-check` only
 parses the playbooks. This keeps the production inventory from being selected
 by accident.
+
+Every Ansible target that connects to the VM also sets
+`ANSIBLE_CONFIG=ansible-vagrant.cfg`. That file mirrors `ansible.cfg` but
+disables SSH multiplexing: a `ControlPersist` master left behind after a run
+can keep a terminal or pipe open, making `make vagrant-test` appear to hang.
+`syntax-check` and `lint` do not connect, so they use the default
+`ansible.cfg`.
 
 ## Recreating the machine
 
