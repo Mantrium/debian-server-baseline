@@ -69,7 +69,7 @@
   loop_control:
     label: "{{ item }}"
 
-# The reload is deferred to the end of the play (baseline.yml post_tasks) so
+# The reload is in a second play in baseline.yml, after the other handlers, so
 # the host key change does not break the remaining tasks' SSH connections.
 - name: Configure the SSH daemon
   ansible.builtin.template:
