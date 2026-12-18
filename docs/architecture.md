@@ -119,6 +119,11 @@ the `trixie-backports` source and its OpenSSH-only pinning are in place before
 the `ssh` role installs the packages. `ssh` runs before `nftables` so that a
 firewall mistake cannot lock the operator out of an unhardened daemon.
 
+After the first play's handlers run, a second play validates the whole SSH
+configuration with `sshd -t` and reloads ssh when the drop-in changed. The
+reload is last so the host key change does not break the remaining tasks' SSH
+connections.
+
 ## 7. Fixed paths
 
 | Path | Owner |
