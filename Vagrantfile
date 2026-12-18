@@ -65,7 +65,8 @@ Vagrant.configure('2') do |config|
     # set VAGRANT_EXPERIMENTAL=none_communicator.
     vm.vm.communicator = 'none'
 
-    # The initial Vagrant credentials are used only for the first bootstrap.
+    # The initial Vagrant credentials are used only for the initial bootstrap
+    # and the first baseline.
     vm.ssh.port = ssh_port
 
     vm.vm.provider :libvirt do |libvirt|

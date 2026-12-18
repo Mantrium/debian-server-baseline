@@ -122,7 +122,7 @@ than reading it raw, so a Jinja expression such as `lookup('env', 'HOME')` in
 parameter; connection variables are not templated recursively. Ansible must be
 run from the repository root when using it.
 
-The Vagrant targets in the Makefile override `ssh_public_key_path` with the
-temporary hybrid test key in `.vagrant/test_mldsa44_ed25519.pub`, so the local
-`config/user.yml` does not need to point at the test key. See
-[`docs/vagrant.md`](vagrant.md).
+The Vagrant targets that run `preflight` (`baseline`, `verify`, `maintenance`
+and `security-audit`) override `ssh_public_key_path` with the temporary hybrid
+test key in `.vagrant/test_mldsa44_ed25519.pub`, so the local `config/user.yml`
+does not need to point at the test key. See [`docs/vagrant.md`](vagrant.md).

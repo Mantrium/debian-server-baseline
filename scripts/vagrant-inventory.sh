@@ -4,8 +4,9 @@
 # inventories/vagrant/hosts.yml reads.
 #
 # Two modes:
-#   --bootstrap  the initial Vagrant account and key, used only for the first
-#                bootstrap before the strict SSH policy is applied.
+#   --bootstrap  the initial Vagrant account and key, used only for the initial
+#                bootstrap and the first baseline before the strict SSH policy
+#                is applied.
 #   (default)    the administrative account and the temporary hybrid ML-DSA-44
 #                + Ed25519 test key stored in .vagrant/.
 #
