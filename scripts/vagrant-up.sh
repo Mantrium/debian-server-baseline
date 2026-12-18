@@ -4,9 +4,10 @@
 #
 # Vagrant is used for VM lifecycle only: its net-ssh communicator cannot
 # negotiate the post-quantum ML-KEM key exchange or the hybrid ML-DSA host key.
-# The initial Vagrant credentials are used only for the first bootstrap; the
-# baseline then installs a temporary hybrid test key stored in .vagrant/ and
-# every later run and test connects as the administrative user with it.
+# The initial Vagrant credentials are used only for the initial bootstrap and
+# the first baseline; the baseline installs a temporary hybrid test key stored
+# in .vagrant/ and every later run and test connects as the administrative user
+# with it.
 
 set -euo pipefail
 
