@@ -93,11 +93,12 @@ work on a machine that has no Python yet. It installs `python3` and
 `baseline.yml` applies roles in this order, and the order is load-bearing:
 
 1. `preflight` — validate the configuration.
-2. `apt_upgrade` — refresh the package index and apply pending upgrades, so
-   that every later role configures a patched system.
-3. `os_identity` — hostname, timezone, locale. Installs `locales` and `tzdata`
+2. `apt_sources` — point APT at the intended repositories and refresh the
+   package index.
+3. `apt_upgrade` — apply pending upgrades from the refreshed index, so that
+   every later role configures a patched system.
+4. `os_identity` — hostname, timezone, locale. Installs `locales` and `tzdata`
    itself because it runs before `base_packages`.
-4. `apt_sources` — point APT at the intended repositories.
 5. `apt_maintenance` — periodic APT maintenance and the upgrade review tools.
 6. `base_packages` — install the baseline package set.
 7. `users` — create the administrative user and install the public key.
@@ -109,7 +110,7 @@ work on a machine that has no Python yet. It installs `python3` and
 12. `service_audit`, `kernel_status`, `storage_checks` — write reports.
 13. `verification` — assert the result.
 
-`preflight` runs before `apt_upgrade` because it only reads the controller and
+`preflight` runs before `apt_sources` because it only reads the controller and
 the target's timezone database, and changes nothing: a missing or malformed
 `config/user.yml` should stop the run before the target is touched at all.
 
