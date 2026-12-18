@@ -164,7 +164,6 @@ integration test uses the host's OpenSSH client. `vagrant ssh` is not used; use
 
 ## Limitations
 
-- The hybrid algorithms still include classical X25519 and Ed25519.
 - OpenSSH 10.6 comes from `trixie-backports`, not the stable suite.
 - The baseline does not configure TLS, application protocols, data at rest or
   other services.
