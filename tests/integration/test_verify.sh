@@ -7,22 +7,51 @@
 
 report_dir=/var/log/server-baseline
 
-if play_recap make verify >/dev/null; then
-  baseline_ok "make verify succeeds"
-else
-  baseline_fail "make verify succeeds"
-fi
-
+# Refresh the package lists before the two read-only inspections. The audit
+# writes its own report and atomically refreshes service/kernel report files;
+# verify only checks those files' existence and reads effective system state.
 if play_recap make maintenance >/dev/null; then
   baseline_ok "make maintenance succeeds"
 else
   baseline_fail "make maintenance succeeds"
 fi
 
-if play_recap make security-audit >/dev/null; then
-  baseline_ok "make security-audit succeeds"
+if [ "${BASELINE_TEST_CONCURRENT:-yes}" = yes ]; then
+  report_logs=$(mktemp -d) || exit 1
+  verify_pid=''
+  audit_pid=''
+  cleanup_reports() {
+    [ -z "$verify_pid" ] || wait "$verify_pid" || true
+    [ -z "$audit_pid" ] || wait "$audit_pid" || true
+    rm -rf -- "$report_logs"
+  }
+  trap cleanup_reports EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  play_recap make verify > "$report_logs/verify" 2>&1 &
+  verify_pid=$!
+  play_recap make security-audit > "$report_logs/audit" 2>&1 &
+  audit_pid=$!
+  for name in verify audit; do
+    if [ "$name" = verify ]; then pid="$verify_pid"; command=verify; else pid="$audit_pid"; command=security-audit; fi
+    if wait "$pid"; then
+      baseline_ok "make $command succeeds"
+    else
+      cat "$report_logs/$name"
+      baseline_fail "make $command succeeds"
+    fi
+    if [ "$name" = verify ]; then verify_pid=''; else audit_pid=''; fi
+  done
+  cleanup_reports
+  trap - EXIT INT TERM
 else
-  baseline_fail "make security-audit succeeds"
+  for command in verify security-audit; do
+    if play_recap make "$command" >/dev/null; then
+      baseline_ok "make $command succeeds"
+    else
+      baseline_fail "make $command succeeds"
+    fi
+  done
 fi
 
 for report in maintenance-report security-audit; do

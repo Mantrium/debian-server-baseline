@@ -13,10 +13,20 @@ forward_fragment="$forward_dir/90-baseline-probe.nft"
 input_marker=192.0.2.123
 forward_marker=192.0.2.124
 
+extension_ready=no
 cleanup() {
-  local status=0
+  local status=0 cleanup_fd
+  if [ "$extension_ready" = yes ]; then
+    exec {cleanup_fd}> "$BASELINE_TEST_EXTENSION_SYNC/extension-convergence.lock" || return 1
+    if ! flock -w 360 "$cleanup_fd"; then
+      echo 'FAIL extension cleanup could not obtain exclusive convergence access' >&2
+      exec {cleanup_fd}>&-
+      return 1
+    fi
+  fi
   guest_root "rm -f $input_fragment $forward_fragment" || status=1
   guest_root 'nft -f /etc/nftables.conf' || status=1
+  if [ -n "${cleanup_fd:-}" ]; then exec {cleanup_fd}>&-; fi
   return "$status"
 }
 cleanup_on_exit() {
@@ -74,11 +84,46 @@ assert_not_contains "the input fragment rule is not in the forward chain" \
   "$(guest_root "nft -s list chain inet $table forward")" "$input_marker"
 
 # A re-apply of the baseline preserves the externally managed fragments.
-baseline_apply "" >/dev/null || { baseline_fail "the baseline re-apply succeeds"; finish; exit 1; }
+shared_recap=''
+if [ -n "${BASELINE_TEST_EXTENSION_SYNC:-}" ]; then
+  # Publish readiness only after both actual chains contain the test rules.
+  if [ "$baseline_failures" -ne 0 ]; then
+    finish
+    exit 1
+  fi
+  extension_ready=yes
+  touch "$BASELINE_TEST_EXTENSION_SYNC/extension-ready" || exit 1
+  deadline=$((SECONDS + 300))
+  until [ -f "$BASELINE_TEST_EXTENSION_SYNC/extension-converged" ]; do
+    if [ -f "$BASELINE_TEST_EXTENSION_SYNC/extension-abort" ] || [ "$SECONDS" -ge "$deadline" ]; then
+      baseline_fail 'shared baseline convergence completed'
+      exit 1
+    fi
+    sleep 0.1
+  done
+  for recap_file in diagnostics-recap idempotence-recap; do
+    if [ -f "$BASELINE_TEST_EXTENSION_SYNC/$recap_file" ]; then
+      candidate="$(cat "$BASELINE_TEST_EXTENSION_SYNC/$recap_file")"
+      if valid_recap "$candidate"; then
+        shared_recap="$candidate"
+        break
+      fi
+    fi
+  done
+fi
+if valid_recap "$shared_recap"; then
+  echo 'Verifying the full baseline applications performed with both extension fragments installed.'
+else
+  baseline_apply "" >/dev/null || { baseline_fail "the baseline re-apply succeeds"; finish; exit 1; }
+fi
 assert_eq "the fragment file survives a re-apply" "0" \
   "$(guest_root "test -f $input_fragment; echo \$?")"
 assert_contains "the input fragment rule survives a re-apply" \
   "$(guest_root "nft -s list chain inet $table input")" "$input_marker"
+assert_eq "the forward fragment file survives a re-apply" "0" \
+  "$(guest_root "test -f $forward_fragment; echo \$?")"
+assert_contains "the forward fragment rule survives a re-apply" \
+  "$(guest_root "nft -s list chain inet $table forward")" "$forward_marker"
 
 # A restart of the nftables service keeps the rule active.
 require_guest_step guest_root 'systemctl restart nftables'
@@ -91,6 +136,8 @@ guest_reboot && ready=1
 assert_eq "the guest is reachable after the reboot" "1" "$ready"
 assert_contains "the input fragment rule survives a reboot" \
   "$(guest_root "nft -s list chain inet $table input")" "$input_marker"
+assert_contains "the forward fragment rule survives a reboot" \
+  "$(guest_root "nft -s list chain inet $table forward")" "$forward_marker"
 
 # Removing the fragments must succeed before reboot evidence is reusable.
 if cleanup; then

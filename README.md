@@ -131,6 +131,25 @@ of the original firewall policy. All deployment roles and production settings
 are unchanged. See [`docs/vagrant.md`](docs/vagrant.md#integration-testing)
 for the test workflow.
 
+The concurrency follow-up completed the full suite in **150.646 s**
+(2 min 30.646 s) with all 14 scripts and 330 checks passing, a further 19.4%
+reduction. The firewall-extension test now shares the two full applications
+used for diagnostics and idempotence, leaving three full applications across
+the suite. The forward and input fragment rules are checked after the
+shared reapply and reboot. The blocked IPv6 verification overlaps the three
+denial probes. The maintenance report refreshes APT first, then the read-only
+verification and security-audit playbooks run concurrently.
+
+| Follow-up measurement | Previous | Concurrent |
+|---|---:|---:|
+| Full suite | 186.903 s | 150.646 s |
+| Focused verification and reports (serial opt-out versus concurrent) | 21.924 s | 13.555 s |
+
+The standalone and composed tests use already-provisioned Vagrant guests.
+Full applies, policy transitions and reboots remain ordered; only stable-state
+checks and coordinated fixture work overlap. Set `BASELINE_TEST_CONCURRENT=no`
+for the earlier scheduling strategy.
+
 ## Common commands
 
 |Command|Purpose|
