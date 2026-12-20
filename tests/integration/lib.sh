@@ -35,7 +35,7 @@ baseline_checks=0
 
 # guest <command> - run a command on the guest as the Vagrant user.
 guest() {
-  ssh -o ControlMaster=no -o ControlPersist=no \
+  ssh -n -o ControlMaster=no -o ControlPersist=no \
       -o "ControlPath=${BASELINE_TEST_CONTROL_PATH:-none}" \
       -i "$BASELINE_VAGRANT_KEY" \
       -o StrictHostKeyChecking=accept-new \
@@ -48,7 +48,7 @@ guest() {
 
 # Exercise real authentication even if the suite or the operator has a master.
 fresh_ssh() {
-  ssh -o ControlMaster=no -o ControlPersist=no -o ControlPath=none "$@"
+  ssh -n -o ControlMaster=no -o ControlPersist=no -o ControlPath=none "$@"
 }
 
 # guest_root <command> - run a command on the guest with sudo.

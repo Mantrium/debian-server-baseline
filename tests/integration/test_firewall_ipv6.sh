@@ -42,15 +42,39 @@ if [[ "$forwarding_before" != 0 && "$forwarding_before" != 1 ]]; then
 fi
 backup_dir=''
 backup_saved=no
+verify_pid=''
 cleanup() {
-  local status=0 chain rule
+  local status=0 chain rule ns iface namespaces interfaces
+  if [ -n "$verify_pid" ]; then
+    wait "$verify_pid" || status=1
+    verify_pid=''
+  fi
   guest_root "rm -f $forward_fragment" || status=1
+  # Removing a namespace can asynchronously remove its veth peer. A delete
+  # racing with that removal is harmless only if the device is proven absent.
   for ns in "$probe_ns" "$router_ns"; do
-    guest "if ip netns list | grep -Eq '^$ns([[:space:]]|$)'; then sudo -n ip netns del $ns; fi" || status=1
+    guest_root "ip netns del $ns" >/dev/null 2>&1 || true
   done
   for iface in "$probe_host_if" "$router_host_if"; do
-    guest "if ip link show $iface >/dev/null 2>&1; then sudo -n ip link del $iface; fi" || status=1
+    guest_root "ip link del dev $iface" >/dev/null 2>&1 || true
   done
+  if namespaces="$(guest_root 'ip netns list')" && interfaces="$(guest_root 'ip -o link show')"; then
+    for ns in "$probe_ns" "$router_ns"; do
+      if grep -Eq "^$ns([[:space:]]|$)" <<< "$namespaces"; then
+        printf 'FAIL test namespace remains: %s\n' "$ns" >&2
+        status=1
+      fi
+    done
+    for iface in "$probe_host_if" "$router_host_if"; do
+      if grep -Eq "^[0-9]+: $iface(@[^:]*)?: " <<< "$interfaces"; then
+        printf 'FAIL test interface remains: %s\n' "$iface" >&2
+        status=1
+      fi
+    done
+  else
+    echo 'FAIL could not verify namespace and interface cleanup' >&2
+    status=1
+  fi
   guest_root "sysctl -q -w net.ipv6.conf.all.forwarding=$forwarding_before" || status=1
   if [ "$backup_saved" = yes ]; then
     guest_root "cp -p $backup_dir/firewall.nft /etc/nftables.d/10-server-baseline.nft" || status=1
@@ -226,6 +250,13 @@ assert_contains "the IPv6 SSH allowlist is still rendered" \
   "$(guest_root "nft -s list chain inet $table input")" "ip6 saddr ::/0 tcp dport 22 accept"
 
 counter_before="$(guest_root "nft list chain inet $table input" | sed -n 's/.*meta nfproto ipv6 counter packets \([0-9]*\).*/\1/p')"
+# The verification playbook is read-only and needs this same blocked policy.
+# Wait for it before the next firewall transition, including interrupted runs.
+if [ "${BASELINE_TEST_CONCURRENT:-yes}" = yes ]; then
+  play_recap make verify EXTRA_VARS="-e @$block_fixture" >/dev/null &
+  verify_pid=$!
+fi
+
 # All three probes see the same stable ruleset and have distinct packet paths.
 # Collect their results before changing any firewall state.
 probe_result() {
@@ -237,10 +268,10 @@ declare -A denials=()
 while IFS=$'\t' read -r path result; do
   denials["$path"]="$result"
 done < <(
-  probe_result input "ip netns exec $probe_ns" "$probe_host_addr" &
-  probe_result output "" "$probe_ns_addr" &
-  probe_result forward "ip netns exec $probe_ns" "$router_ns_addr" &
-  wait
+  probe_result input "ip netns exec $probe_ns" "$probe_host_addr" & input_pid=$!
+  probe_result output "" "$probe_ns_addr" & output_pid=$!
+  probe_result forward "ip netns exec $probe_ns" "$router_ns_addr" & forward_pid=$!
+  wait "$input_pid" "$output_pid" "$forward_pid"
 )
 assert_eq "input path: the namespace no longer reaches the host" "1" "${denials[input]:-missing}"
 assert_eq "output path: the host no longer reaches the namespace" "1" "${denials[output]:-missing}"
@@ -261,7 +292,14 @@ assert_eq "the guest still has an IPv4 address" "yes" \
   "$([ "${ipv4_addrs:-0}" -gt 0 ] && echo yes || echo no)"
 assert_contains "the DHCP client rule is preserved" \
   "$(guest_root "nft -s list chain inet $table input")" "udp sport 67 udp dport 68 accept"
-if play_recap make verify EXTRA_VARS="-e @$block_fixture" >/dev/null; then
+verify_status=0
+if [ -n "$verify_pid" ]; then
+  wait "$verify_pid" || verify_status=$?
+  verify_pid=''
+else
+  play_recap make verify EXTRA_VARS="-e @$block_fixture" >/dev/null || verify_status=$?
+fi
+if [ "$verify_status" -eq 0 ]; then
   baseline_ok "make verify succeeds while IPv6 is blocked"
 else
   baseline_fail "make verify succeeds while IPv6 is blocked"
