@@ -7,19 +7,19 @@
 
 report_dir=/var/log/server-baseline
 
-if make verify >/dev/null 2>&1; then
+if play_recap make verify >/dev/null; then
   baseline_ok "make verify succeeds"
 else
   baseline_fail "make verify succeeds"
 fi
 
-if make maintenance >/dev/null 2>&1; then
+if play_recap make maintenance >/dev/null; then
   baseline_ok "make maintenance succeeds"
 else
   baseline_fail "make maintenance succeeds"
 fi
 
-if make security-audit >/dev/null 2>&1; then
+if play_recap make security-audit >/dev/null; then
   baseline_ok "make security-audit succeeds"
 else
   baseline_fail "make security-audit succeeds"

@@ -14,10 +14,19 @@ input_marker=192.0.2.123
 forward_marker=192.0.2.124
 
 cleanup() {
-  guest_root "rm -f $input_fragment $forward_fragment" >/dev/null 2>&1
-  guest_root 'nft -f /etc/nftables.conf' >/dev/null 2>&1
+  local status=0
+  guest_root "rm -f $input_fragment $forward_fragment" || status=1
+  guest_root 'nft -f /etc/nftables.conf' || status=1
+  return "$status"
 }
-trap cleanup EXIT
+cleanup_on_exit() {
+  local status=$?
+  cleanup || { echo 'FAIL firewall extension cleanup failed' >&2; status=1; }
+  exit "$status"
+}
+trap cleanup_on_exit EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # line_of <text> <literal> - the first line number containing the literal.
 line_of() {
@@ -50,13 +59,13 @@ assert_eq "empty extension directories validate" "0" \
   "$(guest_root 'nft -c -f /etc/nftables.conf >/dev/null 2>&1; echo $?')"
 
 # A fragment contributes rules to the enclosing chain.
-guest "printf '%s\n' 'ip saddr $input_marker tcp dport 9 accept' | sudo -n tee $input_fragment >/dev/null"
-guest "printf '%s\n' 'ip saddr $forward_marker ip daddr 192.0.2.125 accept' | sudo -n tee $forward_fragment >/dev/null"
+require_guest_step guest "printf '%s\n' 'ip saddr $input_marker tcp dport 9 accept' | sudo -n tee $input_fragment >/dev/null"
+require_guest_step guest "printf '%s\n' 'ip saddr $forward_marker ip daddr 192.0.2.125 accept' | sudo -n tee $forward_fragment >/dev/null"
 
 assert_eq "the fragments validate" "0" \
   "$(guest_root 'nft -c -f /etc/nftables.conf >/dev/null 2>&1; echo $?')"
 
-guest_root 'nft -f /etc/nftables.conf'
+require_guest_step guest_root 'nft -f /etc/nftables.conf'
 assert_contains "the input fragment rule is active in the input chain" \
   "$(guest_root "nft -s list chain inet $table input")" "$input_marker"
 assert_contains "the forward fragment rule is active in the forward chain" \
@@ -65,14 +74,14 @@ assert_not_contains "the input fragment rule is not in the forward chain" \
   "$(guest_root "nft -s list chain inet $table forward")" "$input_marker"
 
 # A re-apply of the baseline preserves the externally managed fragments.
-baseline_apply >/dev/null
+baseline_apply "" >/dev/null || { baseline_fail "the baseline re-apply succeeds"; finish; exit 1; }
 assert_eq "the fragment file survives a re-apply" "0" \
   "$(guest_root "test -f $input_fragment; echo \$?")"
 assert_contains "the input fragment rule survives a re-apply" \
   "$(guest_root "nft -s list chain inet $table input")" "$input_marker"
 
 # A restart of the nftables service keeps the rule active.
-guest_root 'systemctl restart nftables'
+require_guest_step guest_root 'systemctl restart nftables'
 assert_contains "the input fragment rule survives a service restart" \
   "$(guest_root "nft -s list chain inet $table input")" "$input_marker"
 
@@ -83,12 +92,23 @@ assert_eq "the guest is reachable after the reboot" "1" "$ready"
 assert_contains "the input fragment rule survives a reboot" \
   "$(guest_root "nft -s list chain inet $table input")" "$input_marker"
 
-# Removing the fragment removes the rule.
-guest_root "rm -f $input_fragment $forward_fragment"
-guest_root 'nft -f /etc/nftables.conf'
-assert_not_contains "the input fragment rule is removed" \
-  "$(guest_root "nft -s list chain inet $table input")" "$input_marker"
-assert_not_contains "the forward fragment rule is removed" \
-  "$(guest_root "nft -s list chain inet $table forward")" "$forward_marker"
+# Removing the fragments must succeed before reboot evidence is reusable.
+if cleanup; then
+  trap - EXIT INT TERM
+  if input_after="$(guest_root "nft -s list chain inet $table input")" &&
+      forward_after="$(guest_root "nft -s list chain inet $table forward")"; then
+    assert_nonempty 'the input chain is readable after cleanup' "$input_after"
+    assert_nonempty 'the forward chain is readable after cleanup' "$forward_after"
+    assert_not_contains "the input fragment rule is removed" "$input_after" "$input_marker"
+    assert_not_contains "the forward fragment rule is removed" "$forward_after" "$forward_marker"
+  else
+    baseline_fail 'both chains can be read after fragment removal'
+  fi
+else
+  baseline_fail 'the fragments are removed and the firewall reloads'
+fi
 
+if [ "$baseline_failures" -eq 0 ] && [ -n "${BASELINE_TEST_RUN_DIR:-}" ]; then
+  printf '%s\n' "$baseline_boot_before" "$baseline_boot_after" > "$BASELINE_TEST_RUN_DIR/reboot-ids"
+fi
 finish

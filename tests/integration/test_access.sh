@@ -31,7 +31,7 @@ assert_contains "the configured public key is installed" \
 
 # Log in the way an operator would, using the matching private key.
 private_key="$BASELINE_VAGRANT_KEY"
-login="$(ssh -i "$private_key" \
+login="$(fresh_ssh -i "$private_key" \
   -o StrictHostKeyChecking=accept-new \
   -o UserKnownHostsFile="$REPO_ROOT/.vagrant/known_hosts" \
   -o LogLevel=ERROR \

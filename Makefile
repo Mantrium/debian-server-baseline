@@ -21,12 +21,12 @@ YAMLLINT         := yamllint
 # `make vagrant-test` appear to hang. syntax-check and lint do not connect and
 # keep the default ansible.cfg.
 VAGRANT_ANSIBLE_CONFIG := ansible-vagrant.cfg
-vagrant-up vagrant-test test bootstrap baseline verify maintenance \
+vagrant-up vagrant-test vagrant-test-fast test bootstrap baseline verify maintenance \
     security-audit: ANSIBLE_CONFIG := $(VAGRANT_ANSIBLE_CONFIG)
 
 .PHONY: help tools collections check-host vagrant-up vagrant-provision \
-        vagrant-ssh vagrant-reload vagrant-status vagrant-destroy vagrant-test \
-        bootstrap baseline syntax-check lint test verify maintenance security-audit clean
+        vagrant-ssh vagrant-reload vagrant-status vagrant-destroy vagrant-test vagrant-test-fast \
+        bootstrap baseline syntax-check lint test verify maintenance security-audit test-runner clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "};{printf "  %-20s %s\n", $$1, $$2}'
@@ -62,8 +62,11 @@ vagrant-status: ## Show VM status
 vagrant-destroy: ## Destroy the VM
 	scripts/vagrant-destroy.sh
 
-vagrant-test: ## Run the integration test suite against the VM
-	scripts/vagrant-test.sh
+vagrant-test: ## Run the integration test suite against the VM (TEST=test_NAME.sh to focus)
+	scripts/vagrant-test.sh $(if $(TEST),"$(TEST)")
+
+vagrant-test-fast: ## Run the baseline smoke tests against the VM
+	scripts/vagrant-test.sh --smoke
 
 bootstrap: ## Run playbooks/bootstrap.yml against the Vagrant VM
 	@test -f $(VAGRANT_ENV) || scripts/vagrant-inventory.sh
@@ -74,7 +77,7 @@ baseline: ## Run playbooks/baseline.yml against the Vagrant VM (EXTRA_VARS=...)
 	set -a; . $(VAGRANT_ENV); set +a; $(ANSIBLE_PLAYBOOK) -i $(VAGRANT_INVENTORY) playbooks/baseline.yml $(VAGRANT_EXTRA_VARS) $(EXTRA_VARS)
 
 syntax-check: ## ansible-playbook --syntax-check on every playbook
-	@for p in playbooks/*.yml; do echo "== $$p"; $(ANSIBLE_PLAYBOOK) --syntax-check -i $(VAGRANT_INVENTORY) "$$p" || exit 1; done
+	@for p in playbooks/*.yml tests/playbooks/*.yml; do echo "== $$p"; $(ANSIBLE_PLAYBOOK) --syntax-check -i $(VAGRANT_INVENTORY) "$$p" || exit 1; done
 
 lint: ## ansible-lint and yamllint
 	$(ANSIBLE_LINT)
@@ -82,6 +85,9 @@ lint: ## ansible-lint and yamllint
 
 test: ## Run the integration test suite against the Vagrant VM
 	scripts/vagrant-test.sh
+
+test-runner: ## Test integration suite failure handling without a VM
+	bash tests/unit/test_runner.sh
 
 verify: ## Run playbooks/verify.yml against the Vagrant VM (EXTRA_VARS=...)
 	@test -f $(VAGRANT_ENV) || scripts/vagrant-inventory.sh

@@ -23,7 +23,7 @@ assert_contains "LoginGraceTime is 30" "$effective" "logingracetime 30"
 assert_eq "the configuration file is valid" "0" "$(guest_root 'sshd -t; echo $?')"
 
 # Key authentication must still work.
-key_login="$(ssh -i "$private_key" \
+key_login="$(fresh_ssh -i "$private_key" \
   -o StrictHostKeyChecking=accept-new \
   -o UserKnownHostsFile="$REPO_ROOT/.vagrant/known_hosts" \
   -o LogLevel=ERROR \
@@ -33,7 +33,7 @@ key_login="$(ssh -i "$private_key" \
 assert_contains "key authentication as $admin works" "$key_login" "key-auth-ok"
 
 # Password authentication must not.
-password_login="$(ssh \
+password_login="$(fresh_ssh \
   -o PreferredAuthentications=password \
   -o PubkeyAuthentication=no \
   -o KbdInteractiveAuthentication=no \
@@ -47,7 +47,7 @@ password_login="$(ssh \
 assert_contains "password authentication is refused" "$password_login" "Permission denied"
 
 # Root login must not.
-root_login="$(ssh \
+root_login="$(fresh_ssh \
   -o PreferredAuthentications=password \
   -o PubkeyAuthentication=no \
   -o StrictHostKeyChecking=accept-new \
@@ -64,7 +64,7 @@ assert_contains "root login is refused" "$root_login" "Permission denied"
 # insecure key; the Ed25519 key from vagrant ssh-config is not installed.
 vagrant_key="${VAGRANT_INSECURE_RSA:-$HOME/.vagrant.d/insecure_private_keys/vagrant.key.rsa}"
 assert_eq "the initial Vagrant key exists" "0" "$([ -f "$vagrant_key" ] && echo 0 || echo 1)"
-vagrant_login="$(ssh -i "$vagrant_key" \
+vagrant_login="$(fresh_ssh -i "$vagrant_key" \
   -o IdentitiesOnly=yes \
   -o PreferredAuthentications=publickey \
   -o StrictHostKeyChecking=accept-new \

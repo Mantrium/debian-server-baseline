@@ -8,17 +8,27 @@
 admin="$(user_config admin_username)"
 private_key="$BASELINE_VAGRANT_KEY"
 
-before_boot="$(guest 'cat /proc/sys/kernel/random/boot_id')"
-
 ready=0
-guest_reboot && ready=1
+if [ -n "${BASELINE_TEST_RUN_DIR:-}" ] && [ -f "$BASELINE_TEST_RUN_DIR/reboot-ids" ]; then
+  mapfile -t reboot_ids < "$BASELINE_TEST_RUN_DIR/reboot-ids"
+  before_boot="${reboot_ids[0]:-}"
+  after_boot="$(guest 'cat /proc/sys/kernel/random/boot_id')"
+  if [[ "$before_boot" =~ ^[0-9a-f-]{36}$ && "$after_boot" == "${reboot_ids[1]:-}" && "$before_boot" != "$after_boot" ]]; then
+    echo 'Verifying the real reboot performed by the firewall extension test.'
+    ready=1
+  fi
+fi
+if [ "$ready" -eq 0 ]; then
+  guest_reboot && ready=1
+  before_boot="${baseline_boot_before:-}"
+fi
 assert_eq "the guest is reachable after the reboot" "1" "$ready"
 
 after_boot="$(guest 'cat /proc/sys/kernel/random/boot_id')"
 assert_eq "the guest actually rebooted" "different" \
   "$([ -n "$before_boot" ] && [ "$before_boot" != "$after_boot" ] && echo different || echo same)"
 
-login="$(ssh -i "$private_key" \
+login="$(fresh_ssh -i "$private_key" \
   -o StrictHostKeyChecking=accept-new \
   -o UserKnownHostsFile="$REPO_ROOT/.vagrant/known_hosts" \
   -o LogLevel=ERROR \

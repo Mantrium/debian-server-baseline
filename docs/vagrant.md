@@ -91,7 +91,10 @@ make vagrant-ssh        # interactive shell as the administrative user
 make vagrant-reload     # reboot and wait for SSH
 make vagrant-status     # show status
 make vagrant-destroy    # destroy the VM and the temporary test key
-make vagrant-test       # run tests/integration/test_*.sh
+make vagrant-test       # all integration tests, including reboots and policy changes
+make vagrant-test-fast  # eight smoke-test scripts
+make vagrant-test TEST=test_firewall_ipv6.sh  # independent focused test
+make test-runner        # test runner failure handling without a VM
 ```
 
 Vagrant is used for VM lifecycle only. Its internal net-ssh communicator does
@@ -100,6 +103,38 @@ so the Vagrantfile sets `config.vm.communicator = "none"` and defines no
 provisioners. The none communicator is an experimental Vagrant feature; the
 scripts and Makefile set `VAGRANT_EXPERIMENTAL=none_communicator`. `vagrant ssh`
 is not used; use `make vagrant-ssh`.
+
+## Integration testing
+
+The full suite starts from a provisioned Vagrant VM and runs every discovered
+`tests/integration/test_*.sh` script. The diagnostics and idempotence tests
+share one successful full baseline application, with a second consecutive
+application required to report zero changes. The firewall extension test
+checks reapplication, service restart and a real reboot; the separate reboot
+test verifies the same boot using the recorded before/after kernel boot IDs.
+Each focused test still performs its own provisioning or reboot when needed.
+
+The IPv6 test exercises the default, a complete application permitting IPv6,
+and subsequent transitions using the existing preflight, nftables and
+verification roles through a Vagrant-only playbook. It checks real input,
+output and forward traffic before and after enabling the block policy. The
+three denied-path probes run concurrently against the stable active ruleset.
+The original firewall file and IPv6 forwarding value are restored and checked
+on exit. A recovery copy remains on the guest if restoration fails.
+
+The runner uses a private OpenSSH connection for ordinary guest inspection
+and Ansible, which is closed after each script. The actual positive and
+negative SSH authentication tests always use fresh connections. Scripts
+that modify the same VM run sequentially. A lock prevents concurrent suites
+within the same checkout. Set `BASELINE_TEST_MULTIPLEX=no` to disable SSH
+connection reuse for comparison or troubleshooting.
+
+The smoke suite runs access, APT, firewall, identity, logging, packages,
+post-quantum and SSH checks. It is suitable for day-to-day iteration; use the
+full suite for release acceptance and after infrastructure changes. Individual
+script timings, failed assertion details and the directory containing full
+logs are printed at the end. The runner tests use synthetic fixtures to
+exercise failure handling and scheduling without connecting to a guest.
 
 ## Provisioning order
 
