@@ -61,13 +61,15 @@ for pkg in apt-listchanges apt-listbugs debian-security-support needrestart; do
     "$(guest "dpkg-query -W -f='\${Status}' $pkg 2>/dev/null")"
 done
 
-openssh_version="$(guest "dpkg-query -W -f='\${Version}' openssh-server")"
-assert_contains "openssh-server comes from trixie-backports" "$openssh_version" "~bpo13"
-
-backports_packages="$(guest "dpkg-query -W -f='\${Package} \${Version}\n' | awk '/~bpo13/ {print \$1}' | sort | tr '\n' ' ' | sed 's/ $//'")"
-assert_eq "only the OpenSSH packages come from trixie-backports" \
-  "openssh-client openssh-common openssh-server openssh-sftp-server" \
-  "$backports_packages"
+# The pin gives only the OpenSSH packages priority 500; other backports
+# packages stay at 100 and install only when a caller asks for them explicitly
+# (for example a platform package pinned by the hosting repository). Assert
+# that the four OpenSSH packages come from backports rather than that no other
+# package was ever installed from it.
+for pkg in openssh-client openssh-common openssh-server openssh-sftp-server; do
+  version="$(guest "dpkg-query -W -f='\${Version}' $pkg")"
+  assert_contains "$pkg comes from trixie-backports" "$version" "~bpo13"
+done
 
 # apt_upgrade runs before the configuration roles, so a freshly provisioned
 # server has nothing left to upgrade.
