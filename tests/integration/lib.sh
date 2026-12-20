@@ -9,7 +9,7 @@
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-cd "$REPO_ROOT"
+cd "$REPO_ROOT" || exit 1
 
 # The Vagrant targets use ansible-vagrant.cfg, which disables SSH multiplexing.
 # Direct test runs and the raw ansible-playbook calls in the tests must use the
@@ -35,7 +35,9 @@ baseline_checks=0
 
 # guest <command> - run a command on the guest as the Vagrant user.
 guest() {
-  ssh -i "$BASELINE_VAGRANT_KEY" \
+  ssh -o ControlMaster=no -o ControlPersist=no \
+      -o "ControlPath=${BASELINE_TEST_CONTROL_PATH:-none}" \
+      -i "$BASELINE_VAGRANT_KEY" \
       -o StrictHostKeyChecking=accept-new \
       -o UserKnownHostsFile="$REPO_ROOT/.vagrant/known_hosts" \
       -o LogLevel=ERROR \
@@ -44,9 +46,21 @@ guest() {
       "$BASELINE_VAGRANT_USER@$BASELINE_VAGRANT_HOST" "$@"
 }
 
+# Exercise real authentication even if the suite or the operator has a master.
+fresh_ssh() {
+  ssh -o ControlMaster=no -o ControlPersist=no -o ControlPath=none "$@"
+}
+
 # guest_root <command> - run a command on the guest with sudo.
 guest_root() {
   guest "sudo -n $*"
+}
+
+require_guest_step() {
+  if ! "$@"; then
+    baseline_fail 'guest setup or mutation succeeds' "$*"
+    exit 1
+  fi
 }
 
 # user_config <key> - read a scalar value from config/user.yml.
@@ -109,40 +123,56 @@ finish() {
   [ "$baseline_failures" -eq 0 ]
 }
 
-# baseline_apply [extra ansible-playbook arguments] - apply playbooks/baseline.yml
-# to the Vagrant guest and print the PLAY RECAP line for the host.
-baseline_apply() {
-  local out
-  out="$(make baseline EXTRA_VARS="$*" 2>&1)" || {
+valid_recap() {
+  [[ "$1" =~ ^[a-zA-Z0-9_-]+[[:space:]]+:[[:space:]]+ok=[1-9][0-9]*[[:space:]]+changed=[0-9]+[[:space:]]+unreachable=0[[:space:]]+failed=0([[:space:]]|$) ]]
+}
+
+play_recap() {
+  local out recap
+  out="$("$@" 2>&1)" || {
     printf '%s\n' "$out" >&2
     return 1
   }
-  printf '%s\n' "$out" | grep -E '^[a-z0-9_-]+ +: ok=' | tail -n 1
+  recap="$(printf '%s\n' "$out" | grep -E '^[a-zA-Z0-9_-]+ +: ok=' | tail -n 1)"
+  if ! valid_recap "$recap"; then
+    printf 'Invalid Ansible recap:\n%s\n' "$out" >&2
+    return 1
+  fi
+  printf '%s\n' "$recap"
 }
 
-# guest_reboot - reboot the guest and wait until it is reachable again.
-# Returns non-zero if it does not come back.
+baseline_apply() {
+  play_recap make baseline EXTRA_VARS="$*"
+}
+
+firewall_apply() {
+  play_recap ansible-playbook -i inventories/vagrant/hosts.yml \
+    tests/playbooks/firewall.yml -e "@$1" \
+    -e "ssh_public_key_path=$REPO_ROOT/.vagrant/test_mldsa44_ed25519.pub"
+}
+
+# Poll a fresh connection until the kernel reports a different boot ID.
+# A transient SSH outage alone is insufficient evidence of a reboot.
 guest_reboot() {
-  guest 'sudo reboot' >/dev/null 2>&1 || true
-
-  # `sudo reboot` returns before the machine stops, so wait for it to go down
-  # first; otherwise the caller's checks run against the pre-reboot system.
-  for _ in $(seq 1 60); do
-    guest 'true' >/dev/null 2>&1 || break
-    sleep 2
-  done
-
-  for _ in $(seq 1 90); do
-    if guest 'true' >/dev/null 2>&1; then
+  baseline_boot_before="$(guest 'cat /proc/sys/kernel/random/boot_id')" || return 1
+  [[ "$baseline_boot_before" =~ ^[0-9a-f-]{36}$ ]] || return 1
+  guest_root 'systemctl reboot' >/dev/null 2>&1 || true
+  for _ in $(seq 1 120); do
+    baseline_boot_after="$(fresh_ssh -i "$BASELINE_VAGRANT_KEY" \
+      -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$REPO_ROOT/.vagrant/known_hosts" \
+      -o BatchMode=yes -o ConnectTimeout=3 -o LogLevel=ERROR -p "$BASELINE_VAGRANT_PORT" \
+      "$BASELINE_VAGRANT_USER@$BASELINE_VAGRANT_HOST" 'cat /proc/sys/kernel/random/boot_id' 2>/dev/null)" || true
+    if [[ "$baseline_boot_after" =~ ^[0-9a-f-]{36}$ && "$baseline_boot_before" != "$baseline_boot_after" ]]; then
       return 0
     fi
-    sleep 2
+    sleep 1
   done
+  echo 'Guest did not return with a new boot ID.' >&2
   return 1
 }
 
 # first_rule <chain> - the first rule of a chain in the baseline table, or the
 # chain's closing brace when the chain has no rules.
 first_rule() {
-  guest_root "nft -s list chain inet $table $1" | sed -n '/type filter hook/{n;p;q}'
+  guest_root "nft -s list chain inet baseline_filter $1" | sed -n '/type filter hook/{n;p;q}'
 }

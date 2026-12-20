@@ -46,16 +46,23 @@ assert_contains "the storage report shows the root filesystem" "$storage" "/dev/
 assert_contains "no unit failed" "$(guest 'systemctl --failed --no-pager --plain')" "0 loaded units listed"
 
 # The reporting roles must not change system state.
-before_units="$(guest 'systemctl list-unit-files --state=enabled --no-pager --plain')"
-before_failed="$(guest 'systemctl --failed --no-pager --plain')"
-if make vagrant-provision >/dev/null 2>&1; then
+before_units="$(guest 'systemctl list-unit-files --state=enabled --no-pager --plain')" ||
+  baseline_fail 'the enabled unit set can be read before provisioning'
+before_failed="$(guest 'systemctl --failed --no-pager --plain')" ||
+  baseline_fail 'the failed unit set can be read before provisioning'
+if first_recap="$(baseline_apply "")"; then
   baseline_ok "re-provisioning succeeds"
 else
   baseline_fail "re-provisioning succeeds"
 fi
-assert_eq "the enabled unit set is unchanged" "$before_units" \
-  "$(guest 'systemctl list-unit-files --state=enabled --no-pager --plain')"
-assert_eq "the failed unit set is unchanged" "$before_failed" \
-  "$(guest 'systemctl --failed --no-pager --plain')"
+after_units="$(guest 'systemctl list-unit-files --state=enabled --no-pager --plain')" ||
+  baseline_fail 'the enabled unit set can be read after provisioning'
+after_failed="$(guest 'systemctl --failed --no-pager --plain')" ||
+  baseline_fail 'the failed unit set can be read after provisioning'
+assert_eq "the enabled unit set is unchanged" "$before_units" "$after_units"
+assert_eq "the failed unit set is unchanged" "$before_failed" "$after_failed"
 
+if [ "$baseline_failures" -eq 0 ] && [ -n "${BASELINE_TEST_RUN_DIR:-}" ]; then
+  printf '%s\n' "$first_recap" > "$BASELINE_TEST_RUN_DIR/diagnostics-recap"
+fi
 finish

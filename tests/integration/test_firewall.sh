@@ -43,7 +43,7 @@ assert_contains "an unrelated table survives a re-apply" \
 guest_root 'nft delete table inet unrelated_probe' >/dev/null 2>&1
 
 # SSH must still work through the firewall.
-login="$(ssh -i "$private_key" \
+login="$(fresh_ssh -i "$private_key" \
   -o StrictHostKeyChecking=accept-new \
   -o UserKnownHostsFile="$REPO_ROOT/.vagrant/known_hosts" \
   -o LogLevel=ERROR \

@@ -56,7 +56,7 @@ done
 
 # A fresh connection must negotiate the hybrid algorithms and authenticate
 # with the hybrid administrator key.
-verbose="$(ssh -vv -i "$private_key" \
+verbose="$(fresh_ssh -vv -i "$private_key" \
   -o IdentitiesOnly=yes \
   -o PreferredAuthentications=publickey \
   "${ssh_opts[@]}" \
@@ -76,14 +76,14 @@ assert_contains "the session is authenticated with publickey" \
   "$verbose" "Authenticated to"
 
 # Classical-only key exchange must be rejected.
-classical_kex="$(ssh -o KexAlgorithms=curve25519-sha256 \
+classical_kex="$(fresh_ssh -o KexAlgorithms=curve25519-sha256 \
   "${ssh_opts[@]}" \
   "$admin@$BASELINE_VAGRANT_HOST" true 2>&1)"
 assert_contains "classical-only key exchange is rejected" \
   "$classical_kex" "no matching key exchange method found"
 
 # Classical-only host authentication must be rejected.
-classical_host="$(ssh -o HostKeyAlgorithms=ssh-ed25519 \
+classical_host="$(fresh_ssh -o HostKeyAlgorithms=ssh-ed25519 \
   "${ssh_opts[@]}" \
   "$admin@$BASELINE_VAGRANT_HOST" true 2>&1)"
 assert_contains "classical-only host authentication is rejected" \
@@ -92,7 +92,7 @@ assert_contains "classical-only host authentication is rejected" \
 # A classical administrator key must be rejected.
 tmp_dir="$(mktemp -d)"
 ssh-keygen -t ed25519 -f "$tmp_dir/id_ed25519" -N '' -q
-classical_auth="$(ssh -i "$tmp_dir/id_ed25519" \
+classical_auth="$(fresh_ssh -i "$tmp_dir/id_ed25519" \
   -o IdentitiesOnly=yes \
   -o PreferredAuthentications=publickey \
   "${ssh_opts[@]}" \

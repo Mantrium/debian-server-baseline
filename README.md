@@ -105,6 +105,32 @@ Measured on a fresh Debian Trixie Vagrant VM and a fresh production server.
 
 The local fresh install took 300.52s with ControlPersist disabled and 305.26s with SSH multiplexing only. Removing the duplicate APT index refresh cut it to 237.21s.
 
+## Integration test times
+
+Measured on the same already-provisioned Debian Trixie Vagrant/libvirt VM
+with 2 vCPU and 4 GiB RAM on 2026-12-20. These are test times, separate
+from the first deployment figures above.
+
+| Test | Before | After |
+|---|---:|---:|
+| Full integration suite | 451.876 s | 186.903 s |
+| IPv6 policy switching | 226 s | 74 s |
+| Idempotence | 83 s | 26 s |
+| Firewall extensions and reboot | 61 s | 34 s |
+| Diagnostics | 44 s | 27 s |
+| Verification and reports | 25 s | 21 s |
+| Fast smoke suite | — | 4.534 s |
+
+The original full run executed 323 checks, with one security-audit command
+failure. The optimized run completed all 14 scripts and 327 checks with zero
+failures, reducing elapsed time by 58.6%. It uses four full baseline
+applications instead of eight, one actual reboot for both persistence tests,
+scoped SSH connections and concurrent IPv6 denial probes. The focused IPv6
+test also passed 54 checks independently in 103.635 s, including restoration
+of the original firewall policy. All deployment roles and production settings
+are unchanged. See [`docs/vagrant.md`](docs/vagrant.md#integration-testing)
+for the test workflow.
+
 ## Common commands
 
 |Command|Purpose|
@@ -113,7 +139,10 @@ The local fresh install took 300.52s with ControlPersist disabled and 305.26s wi
 |`make vagrant-up`|Create and provision the Vagrant VM.|
 |`make vagrant-provision`|Re-run the baseline against the VM.|
 |`make vagrant-ssh`|Open an SSH session to the VM.|
-|`make vagrant-test`|Run the integration test suite.|
+|`make vagrant-test`|Run the complete integration test suite.|
+|`make vagrant-test TEST=test_firewall_ipv6.sh`|Run one integration test independently.|
+|`make vagrant-test-fast`|Run the eight baseline smoke-test scripts.|
+|`make test-runner`|Run test-runner regression checks without a VM.|
 |`make baseline`|Run `playbooks/baseline.yml`; `EXTRA_VARS=...` passes extra variables, for example `EXTRA_VARS='-e @tests/fixtures/firewall-block-ipv6.yml'`.|
 |`make verify`|Run `playbooks/verify.yml`; `EXTRA_VARS=...` passes extra variables.|
 |`make maintenance`|Generate the maintenance report.|

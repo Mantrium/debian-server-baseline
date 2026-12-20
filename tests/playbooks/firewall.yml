@@ -1,0 +1,17 @@
+---
+# Converge only the firewall on an already baselined Vagrant guest. Run the
+# same preflight and verification roles as a full baseline application.
+- name: Verify a firewall policy transition
+  hosts: vagrant
+  become: true
+  gather_facts: true
+  vars:
+    baseline_user_config_path: "{{ playbook_dir }}/../../config/user.yml"
+  roles:
+    - preflight
+    # Expose SSH defaults (including the configured firewall port) at the
+    # same precedence as the complete baseline, without executing SSH tasks.
+    - role: ssh
+      when: false
+    - nftables
+    - verification
