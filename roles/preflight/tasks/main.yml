@@ -45,24 +45,31 @@
       '{{ admin_username }}' is not a valid value. server_hostname must be a
       DNS-style name and admin_username must match ^[a-z_][a-z0-9_-]*$.
 
+- name: Assert the root-password install has a non-root administrator
+  ansible.builtin.assert:
+    that:
+      - admin_username != 'root'
+    fail_msg: "Set admin_username to a non-root account for the root-password install."
+  when: baseline_root_password_install | default(false) | bool
+
 - name: Assert baseline_firewall_block_ipv6 is a boolean
   ansible.builtin.assert:
     that:
-      - baseline_firewall_block_ipv6 | default(false) | type_debug == 'bool'
+      - baseline_firewall_block_ipv6 | default(true) | type_debug == 'bool'
     fail_msg: >-
       baseline_firewall_block_ipv6 must be a YAML boolean, not
-      '{{ baseline_firewall_block_ipv6 | default(false) }}'
-      ({{ baseline_firewall_block_ipv6 | default(false) | type_debug }}). Write
+      '{{ baseline_firewall_block_ipv6 | default(true) }}'
+      ({{ baseline_firewall_block_ipv6 | default(true) | type_debug }}). Write
       'baseline_firewall_block_ipv6: false' or
       'baseline_firewall_block_ipv6: true' in {{ baseline_user_config_path }};
       on the command line use -e '{"baseline_firewall_block_ipv6": true}'.
-    success_msg: "baseline_firewall_block_ipv6: {{ baseline_firewall_block_ipv6 | default(false) }}"
+    success_msg: "baseline_firewall_block_ipv6: {{ baseline_firewall_block_ipv6 | default(true) }}"
 
 - name: Assert IPv6 blocking is not requested while the firewall is disabled
   ansible.builtin.assert:
     that:
       - >-
-        not (baseline_firewall_block_ipv6 | default(false) | bool)
+        not (baseline_firewall_block_ipv6 | default(true) | bool)
         or (baseline_firewall_enabled | default(true) | bool)
     fail_msg: >-
       baseline_firewall_block_ipv6 is true but baseline_firewall_enabled is

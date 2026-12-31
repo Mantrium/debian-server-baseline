@@ -1,0 +1,33 @@
+---
+- name: Require a single inline VPS target
+  hosts: "all,localhost"
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    baseline_install_targets: "{{ ansible_play_hosts_all | intersect(groups['all']) }}"
+  tasks:
+    - name: Assert the install targets one VPS
+      ansible.builtin.assert:
+        that:
+          - ansible_inventory_sources | length == 1
+          - ansible_inventory_sources[0].endswith(',')
+          - baseline_install_targets | length == 1
+          - "'localhost' not in baseline_install_targets"
+        fail_msg: "Pass one VPS address as inline inventory, for example -i '203.0.113.10,'."
+      run_once: true
+
+- name: Bootstrap with the root SSH password
+  ansible.builtin.import_playbook: bootstrap.yml
+  vars: &root_password_install
+    baseline_root_password_install: true
+    ansible_user: root
+    ansible_port: 22
+    ansible_ssh_args: >-
+      -4 -o ControlMaster=no -o ControlPersist=no -o ControlPath=none
+      -o StrictHostKeyChecking=yes -o UpdateHostKeys=no
+      -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no
+      -o NumberOfPasswordPrompts=1
+
+- name: Apply the baseline and cut over to the administrator
+  ansible.builtin.import_playbook: baseline.yml
+  vars: *root_password_install

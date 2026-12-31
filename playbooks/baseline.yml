@@ -46,10 +46,10 @@
       ansible.builtin.command:
         cmd: /usr/sbin/sshd -t
       changed_when: false
-      when: baseline_ssh_config is changed
+      when: (baseline_root_password_install | default(false) | bool) or baseline_ssh_config is changed
 
     - name: Reload the SSH daemon
       ansible.builtin.systemd:
         name: ssh
         state: reloaded
-      when: baseline_ssh_config is changed
+      when: (baseline_root_password_install | default(false) | bool) or baseline_ssh_config is changed

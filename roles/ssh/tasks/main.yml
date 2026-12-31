@@ -113,3 +113,21 @@
         baseline_sshd_effective.stdout_lines | map('lower')
         | select('match', '^hostkey ') | list | length == 1
     fail_msg: "Effective sshd configuration does not match the baseline."
+
+- name: Report the host key before the root-password install reloads SSH
+  when: baseline_root_password_install | default(false) | bool
+  block:
+    - name: Read the new SSH host key fingerprint
+      ansible.builtin.command:
+        argv:
+          - ssh-keygen
+          - -lf
+          - "{{ baseline_ssh_host_key_file }}.pub"
+      register: baseline_install_host_key_fingerprint
+      changed_when: false
+
+    - name: Print the new SSH host key fingerprint
+      ansible.builtin.debug:
+        msg: >-
+          New SSH host key fingerprint for {{ inventory_hostname }}:
+          {{ baseline_install_host_key_fingerprint.stdout.split()[1] }}

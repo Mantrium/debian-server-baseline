@@ -67,7 +67,8 @@ because the strict post-quantum policy rejects the initial Vagrant key.
 ## Production
 
 Production is a direct `ansible-playbook` run against a Debian 13 server. The
-full walkthrough is [`docs/production.md`](docs/production.md); in short:
+full walkthrough is [`docs/production.md`](docs/production.md). First, prepare
+the controller:
 
 ```bash
 # On the controller, once
@@ -76,23 +77,31 @@ make collections
 ssh-keygen -t mldsa44-ed25519 -f ~/.ssh/id_mldsa44_ed25519 -C "YOUR ALIAS/EMAIL"
 cp -n config/user.example.yml config/user.yml
 $EDITOR config/user.yml
+```
 
+If your VPS only accepts a root SSH password, follow
+[Root password only](docs/production.md#root-password-only). With a working
+privileged SSH login, use the production inventory:
+
+```bash
 # Point the production inventory at the server
 cp -n inventories/production/hosts.example.yml inventories/production/hosts.yml
 cp -n inventories/production/group_vars/all.example.yml inventories/production/group_vars/all.yml
 $EDITOR inventories/production/hosts.yml
 
-# Bootstrap, apply, verify
+# Bootstrap and apply
 ansible-playbook -i inventories/production/hosts.yml playbooks/bootstrap.yml
 ansible-playbook -i inventories/production/hosts.yml playbooks/baseline.yml
-ansible-playbook -i inventories/production/hosts.yml playbooks/verify.yml
 ```
 
 The first run installs your key for `admin_username` and then disables password
-authentication and root login, so confirm a new SSH session works before you
-close the current one. [`docs/production.md`](docs/production.md) covers the
-account Ansible connects as, the provider firewall, multiple servers and
-ongoing operation.
+authentication and root login. Follow the walkthrough to pin the new host key
+and confirm a fresh administrator login before closing the current session.
+Then verify:
+
+```bash
+ansible-playbook -i inventories/production/hosts.yml playbooks/verify.yml
+```
 
 ## Deploy times
 

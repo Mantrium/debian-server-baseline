@@ -40,10 +40,9 @@ virtualenv there.
 - A reachable SSH service.
 - `trixie-backports` reachable from the server; the baseline enables it and
   pins only the OpenSSH packages to it.
-- An account that can become root. The production inventory connects as
-  `admin_username`, so that account must already exist and accept the hybrid
-  key. The baseline creates the account if it is missing, but the connection is
-  made before any role runs.
+- SSH access with a root password or as an account that can become root. The
+  root-password installer creates the administrator and installs the hybrid
+  key; the production inventory uses that account for ongoing runs.
 - Python 3. `playbooks/bootstrap.yml` installs `python3` and `python3-apt` when
   either is missing, so a minimal image works.
 
@@ -103,15 +102,16 @@ Ansible from the repository root.
 
 ## First run
 
+If the server only accepts a root SSH password, follow
+[Root password only](production.md#root-password-only). If you already have a
+privileged SSH login, run:
+
 ```bash
-# Give Ansible a Python interpreter on a bare server (skip if Python 3 exists)
+# Bootstrap Python and its APT bindings, if missing
 ansible-playbook -i inventories/production/hosts.yml playbooks/bootstrap.yml
 
 # Apply the baseline
 ansible-playbook -i inventories/production/hosts.yml playbooks/baseline.yml
-
-# Confirm it is in place
-ansible-playbook -i inventories/production/hosts.yml playbooks/verify.yml
 ```
 
 `baseline.yml` starts by configuring the APT repositories and refreshing the
@@ -133,10 +133,13 @@ hybrid key. The first run also installs OpenSSH 10.6 or newer from
 `known_hosts` before the next connection (`ssh-keygen -R <host>`); otherwise
 SSH reports `REMOTE HOST IDENTIFICATION HAS CHANGED`.
 
-Before the SSH daemon is hardened, `users` has already created the
-administrative account and installed the key, so there is always a working way
-in. If you are unsure, keep a second session open until you have confirmed that
-`ssh -i <private key> <admin_username>@<host>` works.
+Keep the current session or provider console open until you have confirmed a
+fresh administrator login with the new host key. Then verify using the
+production inventory:
+
+```bash
+ansible-playbook -i inventories/production/hosts.yml playbooks/verify.yml
+```
 
 ## Testing before production
 

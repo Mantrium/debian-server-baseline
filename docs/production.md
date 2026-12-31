@@ -23,15 +23,9 @@ end-to-end walkthrough.
 ## 1. Create the server
 
 1. Choose Debian 13 (Trixie) as the image.
-2. Add your hybrid public key at creation time, so the provider installs it
-   for its default account. The production inventory connects as
-   `admin_username` with the hybrid private key; that account must already
-   exist and accept the hybrid key. On a Debian cloud image,
-   `admin_username: debian` works as-is; if the administrative account does not
-   yet accept the hybrid key, set `ansible_user: root` on the host for the
-   first run.
-3. Note the server's address.
-4. In the provider's firewall or security group, allow TCP 22 from the address
+2. Note the server's address. If the provider gives you only a root password,
+   use [Root password only](#root-password-only) for the first run.
+3. In the provider's firewall or security group, allow TCP 22 from the address
    you manage from. The baseline's own firewall is a second layer, not a
    replacement for this one.
 
@@ -48,26 +42,21 @@ $EDITOR config/user.yml
 | Variable | Production value |
 |---|---|
 | `server_hostname` | The server's hostname, for example `web1.example.com`. It is written to `/etc/hostname` and `/etc/hosts`. It does not have to resolve in DNS, but it should match the A record if you publish one. |
-| `admin_username` | The account the baseline creates and installs your key for. It must be the account Ansible connects as; see below. |
+| `admin_username` | The non-root account the baseline creates or updates and installs your key for. |
 | `server_timezone` | For example `Etc/UTC`. |
 | `ssh_public_key_path` | The hybrid `ssh-mldsa44-ed25519` public key on the controller. The matching private key is derived by stripping `.pub`, and both must exist. |
 
 ### The account Ansible connects as
 
-The production inventory sets `ansible_user` to `admin_username`. That account
-must already exist and be able to become root, because the connection is made
-before any role runs.
+The production inventory connects as `admin_username` using the hybrid private
+key. For a key-based first run, the initial SSH account must already be able to
+become root. If it uses a different key, set `ansible_ssh_private_key_file` for
+that host. If you already have root SSH access by key, you can set
+`ansible_user: root` for the first run only; ensure the successor account can
+become root before applying the baseline. Remove both overrides after cutover.
 
-- On a Debian cloud image, `admin_username: debian` works as-is.
-- If the administrative account does not yet accept the hybrid key (for
-  example, the provider only gives you `root`), either create the account and
-  install the key first, or set `ansible_user: root` on the host in `hosts.yml`
-  for the first run. The baseline creates the administrative account and
-  installs the key before it disables root login, so later runs use
-  `admin_username`.
-
-If `sudo` on the server asks for a password, add `--ask-become-pass` to every
-`ansible-playbook` command.
+If the initial account's `sudo` asks for a password, add `--ask-become-pass`.
+A password-only root account uses the installer below, not these overrides.
 
 ## 3. Create the production inventory
 
@@ -94,25 +83,62 @@ Git-ignored.
 
 ## 4. First run
 
+### Root password only
+
+This path takes one IPv4 address on TCP 22 and uses `config/user.yml`. It
+bootstraps Python, installs the baseline, and checks that `admin_username` can
+use passwordless `sudo` before hardening SSH. Keep the provider console open
+until the new login works.
+
+1. Pin the server's initial SSH host key. If it is not already pinned, connect
+   with the command below and compare the fingerprint with the provider console
+   before accepting it. Exit at the password prompt; this connection is only
+   to pin the key. If an existing pin does not match, investigate at the
+   provider console before proceeding.
+
+   ```bash
+   ssh -o StrictHostKeyChecking=ask -o PreferredAuthentications=password root@203.0.113.10
+   ```
+
+2. From the repository root, run the installer with your VPS address. Keep the
+   trailing comma: it tells Ansible to use inline inventory. Enter the root
+   password once at Ansible's prompt. `ansible-core` 2.16–2.18 requires
+   `sshpass` on the controller; 2.19 and later defaults to `ssh_askpass`.
+   The installer rejects unknown or changed host keys and does not update
+   `known_hosts`. Save the `New SSH host key fingerprint` it prints.
+
+   ```bash
+   ansible-playbook -c ssh -i '203.0.113.10,' --ask-pass playbooks/install.yml
+   ```
+
+3. Remove only the old address entry. Use `-f` if you pinned it in a dedicated
+   known-hosts file, and use that same file for the new connection. Compare the
+   presented fingerprint with the one printed by the installer before accepting
+   it. Expect the configured administrator name and `0`.
+
+   ```bash
+   ssh-keygen -R <address>
+   ssh -o StrictHostKeyChecking=ask -o IdentitiesOnly=yes -i <private-key> \
+     <admin_username>@<address> 'id -un; sudo -n -k id -u'
+   ```
+
+Use the production inventory for subsequent `baseline.yml` and `verify.yml`
+runs, with no root override or `--ask-pass`. If the install is interrupted
+after SSH cutover, confirm the administrator login and continue with the normal
+baseline command. Do not reopen root SSH; if the new login cannot be confirmed,
+use the provider console and [the recovery guide](recovery.md).
+
+### Working privileged SSH login
+
 ```bash
-# 1. Give Ansible a Python interpreter (skip if Python 3 is already installed)
+# Bootstrap Python and its APT bindings, if missing
 ansible-playbook -i inventories/production/hosts.yml playbooks/bootstrap.yml
 
-# 2. Apply the baseline
+# Apply the baseline
 ansible-playbook -i inventories/production/hosts.yml playbooks/baseline.yml
-
-# 3. Confirm it is in place
-ansible-playbook -i inventories/production/hosts.yml playbooks/verify.yml
 ```
 
-`bootstrap.yml` changes nothing when the image already has `python3` and
-`python3-apt`.
-
-`baseline.yml` refreshes the package index, applies pending upgrades, then
-configures the server. It is idempotent: a second run immediately afterwards
-reports no changes.
-
-### Keep a session open
+Keep the current session open until you confirm a new one works.
 
 The first run installs your hybrid key for `admin_username`, then disables
 password authentication, root login and classical-only key exchange, host-key
@@ -136,6 +162,16 @@ ssh -i ~/.ssh/id_mldsa44_ed25519 <admin_username>@<address>
 The connection must negotiate `mlkem768x25519-sha256` and
 `ssh-mldsa44-ed25519`; see [`docs/post-quantum.md`](post-quantum.md).
 
+### Verify as the administrator
+
+After either path, load an encrypted private key into `ssh-agent` before running
+Ansible. With the new host key pinned and the production inventory using
+`admin_username`, verify the baseline:
+
+```bash
+ansible-playbook -i inventories/production/hosts.yml playbooks/verify.yml
+```
+
 ## 5. What the first run changed
 
 | Area | Effect |
@@ -144,7 +180,7 @@ The connection must negotiate `mlkem768x25519-sha256` and
 | Updates | Index refreshed, pending upgrades applied. |
 | APT | Debian 13 `deb822` sources and the periodic update policy. |
 | Packages | Base, security, maintenance, network and monitoring sets. |
-| Access | `admin_username` in `sudo`, your key in `authorized_keys`. |
+| Access | `admin_username` in `sudo`, your key in `authorized_keys`. The root-password installer also grants passwordless `sudo` to that account. |
 | SSH | Key-only authentication, no root login, post-quantum hybrid key exchange and authentication, `sshd -T` matches the baseline. |
 | OpenSSH | 10.6 or newer from `trixie-backports`, pinned to the OpenSSH packages only. |
 | Firewall | nftables default-deny inbound; SSH and ICMP accepted. |
@@ -205,8 +241,7 @@ see [`docs/recovery.md`](recovery.md).
 - [ ] Provider firewall allows the SSH port
 - [ ] `config/user.yml` created and edited
 - [ ] `inventories/production/hosts.yml` and `group_vars/all.yml` created
-- [ ] `bootstrap.yml` run
-- [ ] `baseline.yml` run
+- [ ] `install.yml` completed, or `bootstrap.yml` and `baseline.yml` run separately
 - [ ] `verify.yml` passes
 - [ ] A new SSH session as `admin_username` with the hybrid private key works
 - [ ] `ssh -vv` shows `mlkem768x25519-sha256` and `ssh-mldsa44-ed25519`

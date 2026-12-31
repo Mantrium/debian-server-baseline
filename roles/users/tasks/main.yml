@@ -41,6 +41,28 @@
     group: "{{ admin_username }}"
     mode: "0600"
 
+- name: Ensure the root-password install has a privileged administrator
+  when: baseline_root_password_install | default(false) | bool
+  block:
+    - name: Grant passwordless sudo to the administrative user
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/90-server-baseline-admin
+        owner: root
+        group: root
+        mode: "0440"
+        validate: "/usr/sbin/visudo -cf %s"
+        content: |
+          {{ admin_username }} ALL=(ALL:ALL) NOPASSWD: ALL
+
+    - name: Verify the administrative user can elevate without a password
+      ansible.builtin.command:
+        argv: [/usr/bin/sudo, -n, -k, /usr/bin/id, -u]
+      become: true
+      become_user: "{{ admin_username }}"
+      register: baseline_install_admin_sudo
+      changed_when: false
+      failed_when: baseline_install_admin_sudo.rc != 0 or baseline_install_admin_sudo.stdout != '0'
+
 - name: Create the additional users
   ansible.builtin.user:
     name: "{{ item.name }}"

@@ -16,7 +16,7 @@ baseline_verification_logrotate_timer: "{{ baseline_logrotate_timer | default('l
 # Firewall extension points and the IPv6 blocking policy. The owning role's
 # default is used when that role is part of the play; the fallbacks keep
 # verify.yml, which runs only preflight and verification, self-contained.
-baseline_verification_firewall_block_ipv6: "{{ baseline_firewall_block_ipv6 | default(false) }}"
+baseline_verification_firewall_block_ipv6: "{{ baseline_firewall_block_ipv6 | default(true) }}"
 baseline_verification_firewall_input_dropin_dir: >-
   {{ baseline_firewall_input_dropin_dir | default('/etc/nftables.d/input') }}
 baseline_verification_firewall_forward_dropin_dir: >-
