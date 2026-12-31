@@ -1,4 +1,4 @@
-# Debian Server Baseline — Quantum-Secure SSH
+# Debian Server Baseline — Quantum-Secure
 
 A generic, secure server baseline for Debian 13 (Trixie), automated with Ansible, enforcing quantum-secure hybrid SSH for key exchange, server authentication, and administrator authentication.
 
